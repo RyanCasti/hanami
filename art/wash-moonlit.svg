@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" preserveAspectRatio="none">
+  <!-- Watercolour washes in the four corners (Moonlit). Drawn once as a page background. -->
+  <defs>
+    <filter id="wc" x="-30%" y="-30%" width="160%" height="160%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.011" numOctaves="3" seed="9" result="t"/>
+      <feDisplacementMap in="SourceGraphic" in2="t" scale="110" xChannelSelector="R" yChannelSelector="G" result="d"/>
+      <feGaussianBlur in="d" stdDeviation="22"/>
+    </filter>
+  </defs>
+  <g filter="url(#wc)">
+    <ellipse cx="160" cy="80" rx="380" ry="150" fill="#48a0a0" fill-opacity="0.16"/>
+    <ellipse cx="1260" cy="70" rx="420" ry="160" fill="#d668a8" fill-opacity="0.20"/>
+    <ellipse cx="120" cy="860" rx="380" ry="160" fill="#6250a8" fill-opacity="0.42"/>
+    <ellipse cx="1360" cy="820" rx="380" ry="200" fill="#463a82" fill-opacity="0.50"/>
+  </g>
+</svg>

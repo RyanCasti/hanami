@@ -1,0 +1,59 @@
+export const GROUPS = ['tokyo', 'hakone', 'fuji', 'kyoto', 'tokyo-last'];
+export const STATUSES = ['booked', 'picked', 'option', 'ruled-out'];
+export const SLOTS = ['morning', 'afternoon', 'evening'];
+export const TODO_GROUPS = ['decide', 'book', 'find', 'admin'];
+export const KINDS = ['food', 'see', 'shop', 'night', 'stay', 'other'];
+export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+const COLLECTIONS = ['people', 'cities', 'days', 'ideas', 'todos', 'flights', 'stays', 'notes'];
+
+export class DataError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'DataError';
+  }
+}
+
+const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const list = (v) => (Array.isArray(v) ? v.filter(isObj) : []);
+const oneOf = (value, allowed, fallback) => {
+  const v = typeof value === 'string' ? value.trim().toLowerCase() : value;
+  return allowed.includes(v) ? v : fallback;
+};
+const str = (v) => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '');
+const strOrNull = (v) => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : null);
+const dateOrNull = (v) => (typeof v === 'string' && DATE_RE.test(v) ? v : null);
+
+export const normalize = (raw) => {
+  if (!isObj(raw)) throw new DataError('The trip file is not a JSON object.');
+  const t = { ...raw };
+  for (const key of COLLECTIONS) t[key] = list(raw[key]);
+  t.days = t.days.map((d) => ({
+    ...d,
+    travel: list(d.travel).map((x) => ({ ...x, time: strOrNull(x.time), text: str(x.text) })),
+    plan: list(d.plan).map((p) => ({ ...p, slot: oneOf(p.slot, SLOTS, 'evening'), time: strOrNull(p.time), text: str(p.text) })),
+  }));
+  const trip = isObj(raw.trip) ? { ...raw.trip } : {};
+  if (!dateOrNull(trip.start) && t.days[0]) trip.start = t.days[0].date;
+  if (!dateOrNull(trip.end) && t.days.length) trip.end = t.days[t.days.length - 1].date;
+  t.trip = trip;
+  t.ideas = t.ideas.map((i) => ({ ...i, title: str(i.title), note: str(i.note), hearts: Array.isArray(i.hearts) ? i.hearts : [] }));
+  t.todos = t.todos.map((x) => ({ ...x, text: str(x.text), group: oneOf(x.group, TODO_GROUPS, 'admin'), due: dateOrNull(x.due) }));
+  t.stays = t.stays.map((s) => ({
+    ...s,
+    name: str(s.name),
+    status: oneOf(s.status, STATUSES, 'option'),
+    ...(s.details !== undefined && { details: list(s.details) }),
+  }));
+  t.notes = t.notes.map((n) => ({ ...n, ...(n.items !== undefined && { items: list(n.items) }) }));
+  return t;
+};
+
+export const personName = (trip, id) => trip.people.find((p) => p.id === id)?.name || 'Someone';
+
+export const stayFor = (trip, group) => {
+  const inGroup = trip.stays.filter((s) => s.group === group);
+  return inGroup.find((s) => s.status === 'booked') || inGroup.find((s) => s.status === 'picked') || null;
+};
+
+export const cityOf = (trip, id) => trip.cities.find((c) => c.id === id) || null;

@@ -1,0 +1,140 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { applyOp } from '../js/ops.js';
+import { normalize } from '../js/model.js';
+
+const fixture = () =>
+  normalize({
+    version: 1,
+    people: [{ id: 'p1', name: 'Ana' }, { id: 'p2', name: 'Ben' }],
+    days: [
+      { date: '2031-03-01', plan: [] },
+      { date: '2031-03-02', plan: [] },
+    ],
+    todos: [
+      { id: 't1', text: 'eSIM', group: 'admin', done: false, doneBy: null },
+      { id: 't2', text: 'Flights', group: 'book', done: true, doneBy: 'p2' },
+    ],
+    ideas: [{ id: 'i1', title: 'Ramen', hearts: [] }],
+    stays: [
+      { id: 'sa', group: 'hakone', name: 'A', status: 'picked' },
+      { id: 'sb', group: 'hakone', name: 'B', status: 'option' },
+      { id: 'sc', group: 'fuji', name: 'C', status: 'booked' },
+    ],
+  });
+
+test('applyOp never mutates its input', () => {
+  const t = fixture();
+  const snapshot = structuredClone(t);
+  const ops = [
+    { type: 'addIdea', idea: { id: 'i2', title: 'Sushi' } },
+    { type: 'setTodoDone', id: 't1', done: true },
+    { type: 'setStayStatus', id: 'sb', status: 'picked' },
+    { type: 'setHeart', id: 'i1', on: true },
+    { type: 'addPlan', date: '2031-03-01', item: { id: 'x1', slot: 'evening', text: 'Dinner' } },
+    { type: 'renamePerson', id: 'p2', name: 'Bea' },
+  ];
+  for (const op of ops) {
+    const r = applyOp(t, op, 'p1');
+    assert.notEqual(r.trip, t);
+    assert.equal(r.changed, true, op.type);
+  }
+  assert.deepEqual(t, snapshot);
+});
+
+test('addIdea is idempotent by id', () => {
+  const op = { type: 'addIdea', idea: { id: 'i2', title: 'Sushi', url: 'https://a.com', city: 'tokyo', kind: 'food' } };
+  const first = applyOp(fixture(), op, 'p1');
+  const second = applyOp(first.trip, op, 'p1');
+  assert.equal(second.changed, false);
+  assert.equal(second.trip.ideas.filter((i) => i.id === 'i2').length, 1);
+  const added = first.trip.ideas.find((i) => i.id === 'i2');
+  assert.equal(added.by, 'p1');
+  assert.deepEqual(added.hearts, []);
+  assert.match(added.added, /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(first.message, 'Ana: added idea "Sushi"');
+});
+
+test('setTodoDone sets an explicit state', () => {
+  const r1 = applyOp(fixture(), { type: 'setTodoDone', id: 't1', done: true }, 'p1');
+  assert.equal(r1.trip.todos[0].done, true);
+  assert.equal(r1.trip.todos[0].doneBy, 'p1');
+  assert.equal(r1.message, 'Ana: ticked "eSIM"');
+  const r2 = applyOp(r1.trip, { type: 'setTodoDone', id: 't1', done: true }, 'p2');
+  assert.equal(r2.changed, false);
+  assert.equal(r2.message, '');
+  const r3 = applyOp(r1.trip, { type: 'setTodoDone', id: 't1', done: false }, 'p2');
+  assert.equal(r3.trip.todos[0].doneBy, null);
+  assert.equal(r3.message, 'Ben: unticked "eSIM"');
+});
+
+test('picking a stay un-picks others in its group only', () => {
+  const r = applyOp(fixture(), { type: 'setStayStatus', id: 'sb', status: 'picked' }, 'p1');
+  const s = Object.fromEntries(r.trip.stays.map((x) => [x.id, x.status]));
+  assert.deepEqual(s, { sa: 'option', sb: 'picked', sc: 'booked' });
+  assert.equal(r.message, 'Ana: picked "B"');
+});
+
+test('setStayStatus rejects unknown statuses', () => {
+  const r = applyOp(fixture(), { type: 'setStayStatus', id: 'sb', status: 'meh' }, 'p1');
+  assert.equal(r.changed, false);
+});
+
+test('setHeart on is idempotent and off removes', () => {
+  const on = applyOp(fixture(), { type: 'setHeart', id: 'i1', on: true }, 'p1');
+  assert.deepEqual(on.trip.ideas[0].hearts, ['p1']);
+  assert.equal(applyOp(on.trip, { type: 'setHeart', id: 'i1', on: true }, 'p1').changed, false);
+  const off = applyOp(on.trip, { type: 'setHeart', id: 'i1', on: false }, 'p1');
+  assert.deepEqual(off.trip.ideas[0].hearts, []);
+});
+
+test('plan items: add, idempotent, missing date, delete', () => {
+  const item = { id: 'x1', slot: 'evening', text: 'Dinner', ideaId: 'i1' };
+  const r = applyOp(fixture(), { type: 'addPlan', date: '2031-03-02', item }, 'p2');
+  assert.equal(r.trip.days[1].plan[0].by, 'p2');
+  assert.equal(applyOp(r.trip, { type: 'addPlan', date: '2031-03-02', item }, 'p2').changed, false);
+  assert.equal(applyOp(fixture(), { type: 'addPlan', date: '2030-01-01', item }, 'p2').changed, false);
+  const del = applyOp(r.trip, { type: 'deletePlan', date: '2031-03-02', id: 'x1' }, 'p1');
+  assert.deepEqual(del.trip.days[1].plan, []);
+});
+
+test('todos: add and delete', () => {
+  const r = applyOp(fixture(), { type: 'addTodo', todo: { id: 't3', text: 'Pack', group: 'admin', due: '2031-02-20' } }, 'p1');
+  const t3 = r.trip.todos.find((t) => t.id === 't3');
+  assert.equal(t3.done, false);
+  assert.equal(t3.doneBy, null);
+  assert.equal(t3.due, '2031-02-20');
+  const d = applyOp(r.trip, { type: 'deleteTodo', id: 't3' }, 'p1');
+  assert.equal(d.trip.todos.length, 2);
+  assert.equal(applyOp(d.trip, { type: 'deleteTodo', id: 't3' }, 'p1').changed, false);
+});
+
+test('ideas: edit and delete', () => {
+  const e = applyOp(fixture(), { type: 'editIdea', id: 'i1', fields: { note: 'Late night', id: 'hack', by: 'p2' } }, 'p1');
+  assert.equal(e.trip.ideas[0].note, 'Late night');
+  assert.equal(e.trip.ideas[0].id, 'i1');
+  assert.notEqual(e.trip.ideas[0].by, 'p2');
+  const d = applyOp(e.trip, { type: 'deleteIdea', id: 'i1' }, 'p1');
+  assert.equal(d.trip.ideas.length, 0);
+});
+
+test('renamePerson trims and ignores empty names', () => {
+  const r = applyOp(fixture(), { type: 'renamePerson', id: 'p2', name: '  Bea ' }, 'p1');
+  assert.equal(r.trip.people[1].name, 'Bea');
+  assert.equal(applyOp(fixture(), { type: 'renamePerson', id: 'p2', name: '   ' }, 'p1').changed, false);
+});
+
+test('addStay adds an option once and ignores unknown groups', () => {
+  const stay = { id: 'sk', group: 'kyoto', name: 'Kyoto inn', area: 'Gion', why: 'Quiet', url: 'https://k.com', status: 'booked' };
+  const r = applyOp(fixture(), { type: 'addStay', stay }, 'p1');
+  const added = r.trip.stays.find((s) => s.id === 'sk');
+  assert.equal(added.status, 'option');
+  assert.equal(added.by, 'p1');
+  assert.equal(r.message, 'Ana: added stay "Kyoto inn"');
+  assert.equal(applyOp(r.trip, { type: 'addStay', stay }, 'p1').changed, false);
+  assert.equal(applyOp(fixture(), { type: 'addStay', stay: { ...stay, id: 'sz', group: 'mars' } }, 'p1').changed, false);
+});
+
+test('unknown op throws', () => {
+  assert.throws(() => applyOp(fixture(), { type: 'nope' }, 'p1'), /Unknown op/);
+});

@@ -1,0 +1,80 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { validateTrip } from '../js/validate.js';
+
+// Invented fixture: this repo is public.
+const good = () => ({
+  version: 1,
+  trip: { title: 'Test', start: '2031-03-01', end: '2031-03-02' },
+  people: [{ id: 'p1', name: 'Ana' }, { id: 'p2', name: 'Ben' }],
+  cities: [{ id: 'tokyo', name: 'Tokyo', kanji: '東京' }],
+  days: [
+    { date: '2031-03-01', city: 'tokyo', sleep: 'tokyo', travel: [], plan: [{ id: 'plan-a', slot: 'evening', text: 'Dinner', by: 'p1' }] },
+    { date: '2031-03-02', city: 'tokyo', sleep: null, travel: [], plan: [] },
+  ],
+  ideas: [{ id: 'idea-a', title: 'Ramen', url: 'https://example.com/r', city: 'tokyo', kind: 'food', by: 'p2', hearts: ['p1'] }],
+  todos: [{ id: 'todo-a', text: 'Pack', group: 'admin', done: true, doneBy: 'p1', due: '2031-02-28' }],
+  flights: [{ id: 'flight-a', leg: 'out', date: '2031-03-01' }],
+  stays: [{ id: 'stay-a', group: 'tokyo', name: 'Inn', status: 'booked' }],
+  notes: [{ id: 'note-a', title: 'Weather', text: 'Cold' }],
+});
+
+test('a well-formed trip has no problems', () => {
+  assert.deepEqual(validateTrip(good()), []);
+});
+
+test('flags a missing or wrong version', () => {
+  const t = good();
+  delete t.version;
+  assert.match(validateTrip(t).join('\n'), /version/);
+});
+
+test('flags duplicate ids across collections', () => {
+  const t = good();
+  t.todos[0].id = 'idea-a';
+  assert.match(validateTrip(t).join('\n'), /duplicate id "idea-a"/);
+});
+
+test('flags bad enum values with where they are', () => {
+  const t = good();
+  t.stays[0].status = 'Booked';
+  t.todos[0].group = 'misc';
+  t.days[0].plan[0].slot = 'night';
+  t.ideas[0].kind = 'drink';
+  const out = validateTrip(t).join('\n');
+  assert.match(out, /stays\[0\]\.status/);
+  assert.match(out, /todos\[0\]\.group/);
+  assert.match(out, /days\[0\]\.plan\[0\]\.slot/);
+  assert.match(out, /ideas\[0\]\.kind/);
+});
+
+test('flags bad dates and day gaps', () => {
+  const t = good();
+  t.todos[0].due = '1 March';
+  t.days[1].date = '2031-03-05';
+  const out = validateTrip(t).join('\n');
+  assert.match(out, /todos\[0\]\.due/);
+  assert.match(out, /days/);
+});
+
+test('flags links that are not https', () => {
+  const t = good();
+  t.ideas[0].url = 'http://example.com';
+  assert.match(validateTrip(t).join('\n'), /ideas\[0\]\.url/);
+});
+
+test('flags unknown people and places', () => {
+  const t = good();
+  t.ideas[0].by = 'p9';
+  t.days[0].sleep = 'osaka';
+  t.days[0].city = 'osaka';
+  const out = validateTrip(t).join('\n');
+  assert.match(out, /ideas\[0\]\.by/);
+  assert.match(out, /days\[0\]\.sleep/);
+  assert.match(out, /days\[0\]\.city/);
+});
+
+test('rejects things that are not a trip at all', () => {
+  assert.ok(validateTrip(null).length > 0);
+  assert.ok(validateTrip([]).length > 0);
+});

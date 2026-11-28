@@ -1,0 +1,74 @@
+import { GROUPS, STATUSES, SLOTS, TODO_GROUPS, KINDS, DATE_RE } from './model.js';
+import { addDays } from './dates.js';
+
+const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const arr = (v) => (Array.isArray(v) ? v : []);
+
+// Returns a list of human-readable problems; an empty list means the file is fine.
+export const validateTrip = (raw) => {
+  const out = [];
+  if (!isObj(raw)) return ['The file must be a JSON object.'];
+  if (raw.version !== 1) out.push('version must be 1');
+
+  const trip = isObj(raw.trip) ? raw.trip : {};
+  for (const k of ['start', 'end']) if (!DATE_RE.test(trip[k] ?? '')) out.push(`trip.${k} must be YYYY-MM-DD`);
+
+  const people = new Set(arr(raw.people).map((p) => p?.id));
+  const cities = new Set(arr(raw.cities).map((c) => c?.id));
+  const ids = new Map();
+  const seeId = (id, where) => {
+    if (typeof id !== 'string' || !id) return out.push(`${where}.id is missing`);
+    if (ids.has(id)) out.push(`duplicate id "${id}" at ${where} and ${ids.get(id)}`);
+    else ids.set(id, where);
+  };
+  const need = (cond, msg) => cond || out.push(msg);
+  const person = (v, where, nullable = true) => need((nullable && (v === null || v === undefined)) || people.has(v), `${where} must be a person id (${[...people].join(', ')})`);
+  const url = (v, where) => need(v === null || v === undefined || v === '' || (typeof v === 'string' && v.startsWith('https://')), `${where} must start with https:// or be null`);
+  const enumOf = (v, allowed, where) => need(allowed.includes(v), `${where} must be one of ${allowed.join(', ')} (got ${JSON.stringify(v)})`);
+
+  const days = arr(raw.days);
+  days.forEach((d, i) => {
+    const w = `days[${i}]`;
+    if (!isObj(d)) return out.push(`${w} must be an object`);
+    need(DATE_RE.test(d.date ?? ''), `${w}.date must be YYYY-MM-DD`);
+    need(cities.has(d.city), `${w}.city must be a city id`);
+    need(d.sleep === null || GROUPS.includes(d.sleep), `${w}.sleep must be one of ${GROUPS.join(', ')} or null`);
+    arr(d.plan).forEach((p, j) => {
+      seeId(p?.id, `${w}.plan[${j}]`);
+      enumOf(p?.slot, SLOTS, `${w}.plan[${j}].slot`);
+      person(p?.by, `${w}.plan[${j}].by`);
+      url(p?.url, `${w}.plan[${j}].url`);
+    });
+  });
+  if (DATE_RE.test(trip.start ?? '')) {
+    const expected = days.map((_, i) => addDays(trip.start, i));
+    const actual = days.map((d) => d?.date);
+    need(JSON.stringify(expected) === JSON.stringify(actual), 'days must run one per date from trip.start, in order, with no gaps');
+    need(actual[actual.length - 1] === trip.end, 'the last day must be trip.end');
+  }
+
+  arr(raw.ideas).forEach((x, i) => {
+    seeId(x?.id, `ideas[${i}]`);
+    enumOf(x?.kind, KINDS, `ideas[${i}].kind`);
+    need(x?.city === null || x?.city === undefined || cities.has(x.city), `ideas[${i}].city must be a city id or null`);
+    person(x?.by, `ideas[${i}].by`, false);
+    url(x?.url, `ideas[${i}].url`);
+    arr(x?.hearts).forEach((h, j) => person(h, `ideas[${i}].hearts[${j}]`, false));
+  });
+  arr(raw.todos).forEach((x, i) => {
+    seeId(x?.id, `todos[${i}]`);
+    enumOf(x?.group, TODO_GROUPS, `todos[${i}].group`);
+    need(x?.due === null || x?.due === undefined || DATE_RE.test(x.due), `todos[${i}].due must be YYYY-MM-DD or null`);
+    need(typeof x?.done === 'boolean', `todos[${i}].done must be true or false`);
+    person(x?.doneBy, `todos[${i}].doneBy`);
+  });
+  arr(raw.stays).forEach((x, i) => {
+    seeId(x?.id, `stays[${i}]`);
+    enumOf(x?.group, GROUPS, `stays[${i}].group`);
+    enumOf(x?.status, STATUSES, `stays[${i}].status`);
+    url(x?.url, `stays[${i}].url`);
+  });
+  arr(raw.flights).forEach((x, i) => seeId(x?.id, `flights[${i}]`));
+  arr(raw.notes).forEach((x, i) => seeId(x?.id, `notes[${i}]`));
+  return out;
+};

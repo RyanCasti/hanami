@@ -1,0 +1,104 @@
+import { todayIso, formatDay } from './dates.js';
+import { GROUPS, STATUSES, personName } from './model.js';
+
+const IDEA_FIELDS = ['title', 'url', 'note', 'city', 'kind'];
+const STAY_FIELDS = ['group', 'name', 'area', 'why', 'url'];
+const STATUS_VERBS = {
+  picked: (n) => `picked "${n}"`,
+  option: (n) => `marked "${n}" as an option`,
+  'ruled-out': (n) => `ruled out "${n}"`,
+  booked: (n) => `marked "${n}" as booked`,
+};
+
+const pick = (obj, keys) => Object.fromEntries(keys.filter((k) => k in (obj || {})).map((k) => [k, obj[k]]));
+const UNCHANGED = (trip) => ({ trip, changed: false, message: '' });
+
+const handlers = {
+  addIdea(t, { idea }, by) {
+    if (!idea?.id || t.ideas.some((i) => i.id === idea.id)) return null;
+    const added = { id: idea.id, ...pick(idea, IDEA_FIELDS), by, added: todayIso(), hearts: [] };
+    t.ideas.push(added);
+    return `added idea "${added.title || 'link'}"`;
+  },
+  editIdea(t, { id, fields }) {
+    const idea = t.ideas.find((i) => i.id === id);
+    if (!idea) return null;
+    Object.assign(idea, pick(fields, IDEA_FIELDS));
+    return `edited idea "${idea.title || 'link'}"`;
+  },
+  deleteIdea(t, { id }) {
+    const idea = t.ideas.find((i) => i.id === id);
+    if (!idea) return null;
+    t.ideas = t.ideas.filter((i) => i.id !== id);
+    return `removed idea "${idea.title || 'link'}"`;
+  },
+  setHeart(t, { id, on }, by) {
+    const idea = t.ideas.find((i) => i.id === id);
+    if (!idea || idea.hearts.includes(by) === Boolean(on)) return null;
+    idea.hearts = on ? [...idea.hearts, by] : idea.hearts.filter((p) => p !== by);
+    return `${on ? 'hearted' : 'unhearted'} "${idea.title || 'link'}"`;
+  },
+  addPlan(t, { date, item }, by) {
+    const day = t.days.find((d) => d.date === date);
+    if (!day || !item?.id || day.plan.some((p) => p.id === item.id)) return null;
+    day.plan.push({ time: null, url: null, ideaId: null, ...item, by });
+    return `planned "${item.text}" for ${formatDay(date)}`;
+  },
+  deletePlan(t, { date, id }) {
+    const day = t.days.find((d) => d.date === date);
+    const item = day?.plan.find((p) => p.id === id);
+    if (!item) return null;
+    day.plan = day.plan.filter((p) => p.id !== id);
+    return `removed "${item.text}" from ${formatDay(date)}`;
+  },
+  addTodo(t, { todo }) {
+    if (!todo?.id || t.todos.some((x) => x.id === todo.id)) return null;
+    t.todos.push({ due: null, ...todo, done: false, doneBy: null });
+    return `added to-do "${todo.text}"`;
+  },
+  setTodoDone(t, { id, done }, by) {
+    const todo = t.todos.find((x) => x.id === id);
+    if (!todo || Boolean(todo.done) === Boolean(done)) return null;
+    todo.done = Boolean(done);
+    todo.doneBy = done ? by : null;
+    return `${done ? 'ticked' : 'unticked'} "${todo.text}"`;
+  },
+  deleteTodo(t, { id }) {
+    const todo = t.todos.find((x) => x.id === id);
+    if (!todo) return null;
+    t.todos = t.todos.filter((x) => x.id !== id);
+    return `removed to-do "${todo.text}"`;
+  },
+  addStay(t, { stay }, by) {
+    if (!stay?.id || !GROUPS.includes(stay.group) || t.stays.some((s) => s.id === stay.id)) return null;
+    t.stays.push({ ...pick(stay, STAY_FIELDS), id: stay.id, status: 'option', by });
+    return `added stay "${stay.name}"`;
+  },
+  setStayStatus(t, { id, status }) {
+    const stay = t.stays.find((s) => s.id === id);
+    if (!stay || !STATUSES.includes(status) || stay.status === status) return null;
+    if (status === 'picked') {
+      for (const s of t.stays) if (s.group === stay.group && s.status === 'picked') s.status = 'option';
+    }
+    stay.status = status;
+    return STATUS_VERBS[status](stay.name);
+  },
+  renamePerson(t, { id, name }) {
+    const person = t.people.find((p) => p.id === id);
+    const clean = typeof name === 'string' ? name.trim() : '';
+    if (!person || !clean || person.name === clean) return null;
+    const old = person.name;
+    person.name = clean;
+    return `renamed ${old} to "${clean}"`;
+  },
+};
+
+export const applyOp = (trip, op, by) => {
+  const handler = handlers[op?.type];
+  if (!handler) throw new Error(`Unknown op: ${op?.type}`);
+  const actor = personName(trip, by);
+  const next = structuredClone(trip);
+  const verb = handler(next, op, by);
+  if (!verb) return UNCHANGED(trip);
+  return { trip: next, changed: true, message: `${actor}: ${verb}` };
+};
