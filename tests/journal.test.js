@@ -114,6 +114,16 @@ test('ideaFilters: All first, then each city with its count', () => {
   ]);
 });
 
+test('ideaFilters with a kind counts only that kind (the Food tab)', () => {
+  assert.deepEqual(ideaFilters(trip, 'food'), [
+    { value: 'all', label: 'All', count: 1 },
+    { value: 'harbor', label: 'Harbor', count: 1 },
+    { value: 'lake', label: 'Lake Town', count: 0 },
+    { value: 'peak', label: 'Mt Peak', count: 0 },
+    { value: 'old', label: 'Old City', count: 0 },
+  ]);
+});
+
 test('todoSummary counts done per group, skipping empty groups', () => {
   assert.deepEqual(Object.keys(TODO_LABELS), TODO_GROUPS);
   assert.deepEqual(todoSummary(trip), {

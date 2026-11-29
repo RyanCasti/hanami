@@ -12,8 +12,8 @@ test('every file the offline cache lists exists, so install never fails', () => 
   }
 });
 
-test('the cache version is bumped for the stay map links', () => {
-  assert.match(src, /const CACHE = 'hanami-shell-v5';/);
+test('the cache version is bumped for the Food tab', () => {
+  assert.match(src, /const CACHE = 'hanami-shell-v6';/);
 });
 
 test('install fetches fresh copies, not whatever the browser cache holds', () => {
@@ -23,4 +23,8 @@ test('install fetches fresh copies, not whatever the browser cache holds', () =>
 
 test('the new modules and art are cached for offline use', () => {
   for (const p of ['./js/journal.js', './js/art.js', './art/wash-mist.svg', './art/wash-moonlit.svg']) assert.ok(shell.includes(p), p);
+});
+
+test('the Food tab is cached for offline use', () => {
+  assert.ok(shell.includes('./js/views/food.js'));
 });

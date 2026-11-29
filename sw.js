@@ -1,6 +1,6 @@
 // Keeps the app's own files on the phone so it opens with no signal.
 // Only same-origin GETs are handled: trip data from api.github.com is never cached here.
-const CACHE = 'hanami-shell-v5';
+const CACHE = 'hanami-shell-v6';
 const SHELL = [
   './',
   './index.html',
@@ -26,6 +26,7 @@ const SHELL = [
   './js/theme.js',
   './js/theme-boot.js',
   './js/views/days.js',
+  './js/views/food.js',
   './js/views/ideas.js',
   './js/views/stays.js',
   './js/views/todos.js',

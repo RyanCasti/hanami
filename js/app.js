@@ -11,6 +11,7 @@ import { titleWords, datesLine } from './journal.js';
 import { emblem, branch } from './art.js';
 import * as days from './views/days.js';
 import * as ideas from './views/ideas.js';
+import * as food from './views/food.js';
 import * as todos from './views/todos.js';
 import * as stays from './views/stays.js';
 
@@ -19,9 +20,12 @@ const SYNC_MS = 60000;
 const TABS = [
   { id: 'days', label: 'Days', rail: 'All days', view: days },
   { id: 'ideas', label: 'Ideas', rail: 'Filter ideas by city', view: ideas },
+  { id: 'food', label: 'Food', rail: 'Filter food by city', view: food },
   { id: 'todo', label: 'To-do', rail: 'To-do groups', view: todos },
   { id: 'stays', label: 'Stays', rail: 'Stays index', view: stays },
 ];
+
+const TAB_ICON = { food: 'bowl' };
 
 const $ = (id) => document.getElementById(id);
 const isLocalHost = ['localhost', '127.0.0.1'].includes(location.hostname);
@@ -116,7 +120,7 @@ const renderTabs = () => {
         'aria-label': t.label,
         'aria-current': t.id === state.tab ? 'page' : null,
         on: { click: () => go(t.id) },
-      }, icon(t.id === 'todo' ? 'todo' : t.id), h('span', {}, t.label))),
+      }, icon(TAB_ICON[t.id] || t.id), h('span', {}, t.label))),
   );
 };
 

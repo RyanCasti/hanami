@@ -37,10 +37,14 @@ export const daySubtitle = (trip, day) => {
   return [title && !same(title, city) ? title : '', route].filter(Boolean).join(' · ');
 };
 
-export const ideaFilters = (trip) => [
-  { value: 'all', label: 'All', count: trip.ideas.length },
-  ...trip.cities.map((c) => ({ value: c.id, label: c.name, count: trip.ideas.filter((i) => i.city === c.id).length })),
-];
+// kind narrows the counts to one kind of idea (the Food tab passes 'food').
+export const ideaFilters = (trip, kind = null) => {
+  const ideas = kind ? trip.ideas.filter((i) => i.kind === kind) : trip.ideas;
+  return [
+    { value: 'all', label: 'All', count: ideas.length },
+    ...trip.cities.map((c) => ({ value: c.id, label: c.name, count: ideas.filter((i) => i.city === c.id).length })),
+  ];
+};
 
 export const TODO_LABELS = { decide: 'Decide', book: 'Book', find: 'Find', admin: 'Admin' };
 
