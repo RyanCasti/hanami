@@ -5,7 +5,7 @@ import { formatDay, todayIso } from '../dates.js';
 import { cityOf, personName, KINDS, SLOTS } from '../model.js';
 import { safeUrl, hostLabel, linkKind, newId } from '../safe.js';
 import { linkChip, SLOT_INFO } from './days.js';
-import { ideaFilters } from '../journal.js';
+import { ideaFilters, isFood } from '../journal.js';
 
 const KIND_INFO = {
   food: { label: 'Food', icon: 'bowl' },
@@ -17,34 +17,10 @@ const KIND_INFO = {
 };
 const LINK_ICON = { instagram: 'instagram', maps: 'pin' };
 
-// Each list keeps its own city filter: the Ideas tab and the Food tab.
-const filters = {};
+let filter = 'all';
 let bloomId = null;
 
-const IDEAS = {
-  id: 'ideas',
-  title: 'Ideas',
-  count: (n) => `${n} saved`,
-  addLabel: 'Add an idea',
-  emptyAll: 'No ideas yet',
-  emptyCity: (name) => `No ${name} ideas yet`,
-  emptyText: 'Paste an Instagram post, a Maps pin or any link you want to try.',
-};
 
-export const FOOD = {
-  id: 'food',
-  kind: 'food',
-  title: 'Food',
-  count: (n) => `${n} suggestion${n === 1 ? '' : 's'}`,
-  addLabel: 'Suggest somewhere to eat',
-  sheetTitle: 'Suggest somewhere to eat',
-  saveLabel: 'Add suggestion',
-  namePlaceholder: 'Fuunji, Shinjuku',
-  notePlaceholder: 'What to order, when to go, who suggested it',
-  emptyAll: 'No food suggestions yet',
-  emptyCity: (name) => `Nothing to eat in ${name} yet`,
-  emptyText: 'Add a ramen shop, a sushi counter, a cafe or a snack to try. Paste a link if you have one.',
-};
 
 const tileIcon = (idea) => {
   const href = safeUrl(idea.url);
@@ -52,19 +28,20 @@ const tileIcon = (idea) => {
   return LINK_ICON[kind] || KIND_INFO[idea.kind]?.icon || 'sparkle';
 };
 
-const ideaSheet = (ctx, idea = null, mode = IDEAS) => {
+const ideaSheet = (ctx, idea = null) => {
   const { trip } = ctx;
   openSheet({
-    title: idea ? 'Edit idea' : mode.sheetTitle || 'Add an idea',
+    title: idea ? 'Edit idea' : 'Add an idea',
     build: (body, close) => {
       const newIdeaId = newId('idea');
       let done = false;
       const link = h('input', { class: 'input', type: 'url', inputMode: 'url', value: idea?.url || '', placeholder: 'https://www.instagram.com/p/…', autocomplete: 'off', autofocus: !idea });
-      const title = h('input', { class: 'input', value: idea?.title || '', maxLength: 120, placeholder: mode.namePlaceholder || 'Ichiran, Shibuya', autocomplete: 'off' });
-      const note = h('textarea', { class: 'input', maxLength: 600, placeholder: mode.notePlaceholder || 'Why it looks good, when to go, who found it' });
+      const title = h('input', { class: 'input', value: idea?.title || '', maxLength: 120, placeholder: 'Senso-ji at dawn', autocomplete: 'off' });
+      const note = h('textarea', { class: 'input', maxLength: 600, placeholder: 'Why it looks good, when to go, who found it' });
       note.value = idea?.note || '';
       const city = choiceChips({ label: 'City', value: idea?.city ?? null, allowNone: true, options: trip.cities.map((c) => ({ value: c.id, label: c.name })) });
-      const kind = choiceChips({ label: 'Kind', value: idea?.kind ?? mode.kind ?? 'food', options: KINDS.map((k) => ({ value: k, label: KIND_INFO[k].label })) });
+      // Food has its own tab, so it isn't offered here.
+      const kind = choiceChips({ label: 'Kind', value: idea?.kind ?? 'see', options: KINDS.filter((k) => k !== 'food').map((k) => ({ value: k, label: KIND_INFO[k].label })) });
       const error = h('p', { class: 'lock-error', role: 'alert' });
       const save = async () => {
         const url = link.value.trim();
@@ -76,7 +53,7 @@ const ideaSheet = (ctx, idea = null, mode = IDEAS) => {
         close();
         if (idea) await ctx.commit({ type: 'editIdea', id: idea.id, fields });
         else {
-          filters[mode.id] = 'all';
+          filter = 'all';
           await ctx.commit({ type: 'addIdea', idea: { id: newIdeaId, ...fields } });
         }
       };
@@ -85,8 +62,7 @@ const ideaSheet = (ctx, idea = null, mode = IDEAS) => {
         field('Name', title),
         field('Note', note),
         h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'City'), city),
-        // A new food suggestion is always food, so the Kind choice only shows when editing.
-        (idea || !mode.kind) && h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Kind'), kind),
+        h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Kind'), kind),
         error,
         h('div', { class: 'sheet-actions' },
           idea && h('button', {
@@ -100,13 +76,13 @@ const ideaSheet = (ctx, idea = null, mode = IDEAS) => {
               },
             },
           }, 'Delete'),
-          h('button', { class: 'btn primary', type: 'button', on: { click: save } }, idea ? 'Save' : mode.saveLabel || 'Add idea')),
+          h('button', { class: 'btn primary', type: 'button', on: { click: save } }, idea ? 'Save' : 'Add idea')),
       );
     },
   });
 };
 
-const pinSheet = (ctx, idea) => {
+export const pinSheet = (ctx, idea) => {
   const { trip } = ctx;
   const today = todayIso();
   const cityDay = trip.days.find((d) => d.city === idea.city && !d.from && d.sleep);
@@ -131,7 +107,7 @@ const pinSheet = (ctx, idea) => {
                 done = true;
                 close();
                 const date = day.value;
-                ctx.commit({ type: 'addPlan', date, item: { id: planId, slot: slot.value, text: idea.title || 'Idea', time: null, url: safeUrl(idea.url), ideaId: idea.id } });
+                ctx.commit({ type: 'addPlan', date, item: { id: planId, slot: slot.value, text: idea.title || 'Idea', time: null, url: safeUrl(idea.url) || safeUrl(idea.maps), ideaId: idea.id } });
                 ctx.go('days', date);
               },
             },
@@ -141,12 +117,11 @@ const pinSheet = (ctx, idea) => {
   });
 };
 
-const ideaItem = (ctx, idea, mode) => {
-  const { trip, me } = ctx;
-  const city = cityOf(trip, idea.city);
-  const loved = idea.hearts.includes(me);
-  const planned = trip.days.flatMap((d) => d.plan.filter((p) => p.ideaId === idea.id).map((p) => `${formatDay(d.date)}, ${SLOT_INFO[p.slot].label.toLowerCase()}`));
-  const heartBtn = h('button', {
+export const plannedFor = (trip, idea) => trip.days.flatMap((d) => d.plan.filter((p) => p.ideaId === idea.id).map((p) => `${formatDay(d.date)}, ${SLOT_INFO[p.slot].label.toLowerCase()}`));
+
+export const heartButton = (ctx, idea) => {
+  const loved = idea.hearts.includes(ctx.me);
+  const btn = h('button', {
     type: 'button',
     class: `icon-btn heart${bloomId === idea.id ? ' bloom' : ''}`,
     'aria-pressed': String(loved),
@@ -160,6 +135,13 @@ const ideaItem = (ctx, idea, mode) => {
     },
   }, icon('heart', 20));
   if (bloomId === idea.id) bloomId = null;
+  return btn;
+};
+
+const ideaItem = (ctx, idea) => {
+  const { trip } = ctx;
+  const city = cityOf(trip, idea.city);
+  const planned = plannedFor(trip, idea);
   return h('li', { class: 'idea' },
     h('div', { class: 'idea-tile', 'aria-hidden': 'true' }, icon(tileIcon(idea))),
     h('div', { class: 'idea-main' },
@@ -171,50 +153,48 @@ const ideaItem = (ctx, idea, mode) => {
         h('span', {}, `Added by ${personName(trip, idea.by)}`)),
       planned.length > 0 && h('p', { class: 'idea-pinned' }, `Planned for ${planned.join(' and ')}`),
       h('div', { class: 'idea-actions' },
-        heartBtn,
+        heartButton(ctx, idea),
         idea.hearts.length > 0 && h('span', { class: 'heart-count' }, idea.hearts.map((id) => personName(trip, id)).join(' and ')),
         !ctx.readOnly && h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Plan it for a day', on: { click: () => pinSheet(ctx, idea) } }, icon('calendarPin', 20)),
-        !ctx.readOnly && h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Edit or delete', on: { click: () => ideaSheet(ctx, idea, mode) } }, icon('edit', 20)))));
+        !ctx.readOnly && h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Edit or delete', on: { click: () => ideaSheet(ctx, idea) } }, icon('edit', 20)))));
 };
 
-export const renderList = ({ main: root, rail }, ctx, mode) => {
+export const render = ({ main: root, rail }, ctx) => {
   const { trip } = ctx;
-  const pool = mode.kind ? trip.ideas.filter((i) => i.kind === mode.kind) : trip.ideas;
-  let filter = filters[mode.id] || 'all';
+  const pool = trip.ideas.filter((i) => !isFood(i));
   if (filter !== 'all' && !trip.cities.some((c) => c.id === filter)) filter = 'all';
   const draw = () => {
-    filters[mode.id] = filter;
     clear(root);
     clear(rail);
     const shown = pool.filter((i) => filter === 'all' || i.city === filter).slice().reverse();
-    add(rail, h('div', { class: 'rail-group', role: 'group', 'aria-label': 'Filter by city' },
-      h('span', { class: 'rail-label' }, 'By city'),
-      ...ideaFilters(trip, mode.kind).map((f) => h('button', {
-        type: 'button',
-        class: 'rail-item rail-filter',
-        dataset: { filter: f.value },
-        'aria-pressed': String(filter === f.value),
-        on: {
-          click: () => {
-            filter = f.value;
-            draw();
-            [...rail.querySelectorAll('.rail-filter')].find((b) => b.dataset.filter === f.value)?.focus();
-          },
-        },
-      }, h('span', {}, f.label), h('span', { class: 'rail-note' }, String(f.count))))));
+    add(rail, cityRail(trip, pool, filter, (value) => {
+      filter = value;
+      draw();
+      [...rail.querySelectorAll('.rail-filter')].find((b) => b.dataset.filter === value)?.focus();
+    }));
     add(root,
       h('div', { class: 'section-head' },
-        h('h2', { class: 'section-title' }, mode.title),
-        h('p', { class: 'section-sub' }, mode.count(pool.length))),
-      !ctx.readOnly && h('button', { type: 'button', class: 'add-wide', on: { click: () => ideaSheet(ctx, null, mode) } }, icon('plus'), mode.addLabel),
+        h('h2', { class: 'section-title' }, 'Ideas'),
+        h('p', { class: 'section-sub' }, `${pool.length} saved`)),
+      !ctx.readOnly && h('button', { type: 'button', class: 'add-wide', on: { click: () => ideaSheet(ctx) } }, icon('plus'), 'Add an idea'),
       shown.length
-        ? h('ul', { class: 'idea-list' }, shown.map((i) => ideaItem(ctx, i, mode)))
+        ? h('ul', { class: 'idea-list' }, shown.map((i) => ideaItem(ctx, i)))
         : h('div', { class: 'empty' },
-          h('strong', {}, filter === 'all' ? mode.emptyAll : mode.emptyCity(cityOf(trip, filter)?.name || '')),
-          mode.emptyText),
+          h('strong', {}, filter === 'all' ? 'No ideas yet' : `No ${cityOf(trip, filter)?.name || ''} ideas yet`),
+          'Paste an Instagram post, a Maps pin or any link you want to try. Food goes in the Food tab.'),
     );
   };
   draw();
 };
 
-export const render = (els, ctx) => renderList(els, ctx, IDEAS);
+// The "By city" filter, shared with the Food tab.
+export const cityRail = (trip, pool, current, choose) =>
+  h('div', { class: 'rail-group', role: 'group', 'aria-label': 'Filter by city' },
+    h('span', { class: 'rail-label' }, 'By city'),
+    ...ideaFilters(trip, pool).map((f) => h('button', {
+      type: 'button',
+      class: 'rail-item rail-filter',
+      dataset: { filter: f.value },
+      'aria-pressed': String(current === f.value),
+      on: { click: () => choose(f.value) },
+    }, h('span', {}, f.label), h('span', { class: 'rail-note' }, String(f.count)))));

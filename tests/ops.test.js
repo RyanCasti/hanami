@@ -52,7 +52,7 @@ test('addIdea is idempotent by id', () => {
   assert.equal(added.by, 'p1');
   assert.deepEqual(added.hearts, []);
   assert.match(added.added, /^\d{4}-\d{2}-\d{2}$/);
-  assert.equal(first.message, 'Ana: added idea "Sushi"');
+  assert.equal(first.message, 'Ana: added food "Sushi"');
 });
 
 test('setTodoDone sets an explicit state', () => {
@@ -116,6 +116,15 @@ test('ideas: edit and delete', () => {
   assert.notEqual(e.trip.ideas[0].by, 'p2');
   const d = applyOp(e.trip, { type: 'deleteIdea', id: 'i1' }, 'p1');
   assert.equal(d.trip.ideas.length, 0);
+});
+
+test('food: booking fields save, and a booking-only change reads as a status change', () => {
+  const added = applyOp(fixture(), { type: 'addIdea', idea: { id: 'f1', title: 'Sushi', kind: 'food', maps: 'https://maps.app.goo.gl/x', booking: 'to-book', bookOn: '2031-02-01' } }, 'p1');
+  assert.equal(added.message, 'Ana: added food "Sushi"');
+  assert.deepEqual(['maps', 'booking', 'bookOn'].map((k) => added.trip.ideas[1][k]), ['https://maps.app.goo.gl/x', 'to-book', '2031-02-01']);
+  const booked = applyOp(added.trip, { type: 'editIdea', id: 'f1', fields: { booking: 'booked' } }, 'p2');
+  assert.equal(booked.trip.ideas[1].booking, 'booked');
+  assert.equal(booked.message, 'Ben: marked "Sushi" as booked');
 });
 
 test('renamePerson trims and ignores empty names', () => {

@@ -1,7 +1,8 @@
 import { todayIso, formatDay } from './dates.js';
 import { GROUPS, STATUSES, personName } from './model.js';
 
-const IDEA_FIELDS = ['title', 'url', 'note', 'city', 'kind'];
+const IDEA_FIELDS = ['title', 'url', 'note', 'city', 'kind', 'maps', 'booking', 'bookOn'];
+const BOOKING_WORDS = { 'walk-in': 'no booking needed', 'to-book': 'to book', booked: 'booked' };
 const STAY_FIELDS = ['group', 'name', 'area', 'why', 'url'];
 const STATUS_VERBS = {
   picked: (n) => `picked "${n}"`,
@@ -18,13 +19,14 @@ const handlers = {
     if (!idea?.id || t.ideas.some((i) => i.id === idea.id)) return null;
     const added = { id: idea.id, ...pick(idea, IDEA_FIELDS), by, added: todayIso(), hearts: [] };
     t.ideas.push(added);
-    return `added idea "${added.title || 'link'}"`;
+    return `added ${added.kind === 'food' ? 'food' : 'idea'} "${added.title || 'link'}"`;
   },
   editIdea(t, { id, fields }) {
     const idea = t.ideas.find((i) => i.id === id);
     if (!idea) return null;
     Object.assign(idea, pick(fields, IDEA_FIELDS));
-    return `edited idea "${idea.title || 'link'}"`;
+    if (Object.keys(fields || {}).length === 1 && 'booking' in fields) return `marked "${idea.title || 'a place'}" as ${BOOKING_WORDS[fields.booking] || 'not sure'}`;
+    return `edited ${idea.kind === 'food' ? 'food' : 'idea'} "${idea.title || 'link'}"`;
   },
   deleteIdea(t, { id }) {
     const idea = t.ideas.find((i) => i.id === id);

@@ -1,6 +1,7 @@
 // Pure helpers for the top band and the left rail. No DOM here, so they are unit-tested.
-import { cityOf, GROUPS, TODO_GROUPS } from './model.js';
-import { formatLong, weekdayShort } from './dates.js';
+import { cityOf, GROUPS, TODO_GROUPS, BOOKING } from './model.js';
+import { formatLong, formatShort, weekdayShort, addDays } from './dates.js';
+import { safeUrl, linkKind } from './safe.js';
 
 const cityName = (trip, id) => cityOf(trip, id)?.name || id || '';
 const same = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
@@ -37,9 +38,8 @@ export const daySubtitle = (trip, day) => {
   return [title && !same(title, city) ? title : '', route].filter(Boolean).join(' · ');
 };
 
-// kind narrows the counts to one kind of idea (the Food tab passes 'food').
-export const ideaFilters = (trip, kind = null) => {
-  const ideas = kind ? trip.ideas.filter((i) => i.kind === kind) : trip.ideas;
+// ideas is the list the tab shows: the Ideas tab leaves food out, the Food tab shows only food.
+export const ideaFilters = (trip, ideas = trip.ideas) => {
   return [
     { value: 'all', label: 'All', count: ideas.length },
     ...trip.cities.map((c) => ({ value: c.id, label: c.name, count: ideas.filter((i) => i.city === c.id).length })),
@@ -91,3 +91,51 @@ export const stayIndex = (trip) => [
   ...stayGroupsShown(trip).map((g) => ({ id: g, label: stayGroupLabel(trip, g), note: stayNote(trip, g) })),
   trip.notes.length > 0 && { id: 'notes', label: 'Good to know', note: '' },
 ].filter(Boolean);
+
+/* ---------- food ---------- */
+
+export const isFood = (idea) => idea.kind === 'food';
+const bookingOf = (idea) => (BOOKING.includes(idea.booking) ? idea.booking : null);
+
+// The place's own Maps link, else a Maps link pasted as its main link, else a Maps search for its name and city.
+export const foodMapUrl = (trip, idea) => {
+  const own = safeUrl(idea.maps);
+  if (own) return { href: own, search: false };
+  const main = safeUrl(idea.url);
+  if (main && linkKind(main) === 'maps') return { href: main, search: false };
+  const name = String(idea.title ?? '').trim();
+  if (!name) return null;
+  const query = [name, cityName(trip, idea.city), 'Japan'].filter(Boolean).join(', ');
+  return { href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`, search: true };
+};
+
+// What the "When to book" column says. tone: overdue, soon, set, todo, done or none.
+export const bookWhen = (idea, today) => {
+  const booking = bookingOf(idea);
+  if (booking === 'booked') return { text: 'Booked', tone: 'done' };
+  if (booking === 'walk-in') return { text: 'No need', tone: 'none' };
+  const on = typeof idea.bookOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(idea.bookOn) ? idea.bookOn : null;
+  if (!on) return booking === 'to-book' ? { text: 'Pick a date', tone: 'todo' } : { text: '', tone: 'none' };
+  if (on < today) return { text: `Book now (from ${formatShort(on)})`, tone: 'overdue' };
+  if (on === today) return { text: 'Book today', tone: 'overdue' };
+  if (on <= addDays(today, 14)) return { text: `Book ${formatShort(on)}`, tone: 'soon' };
+  return { text: `Book ${formatShort(on)}`, tone: 'set' };
+};
+
+// To book first (soonest date first, undated after), then not sure, then walk-ins, then booked.
+const BOOKING_RANK = { 'to-book': 0, null: 1, 'walk-in': 2, booked: 3 };
+export const foodOrder = (list) => list
+  .map((idea, i) => ({ idea, i }))
+  .sort((a, b) => BOOKING_RANK[bookingOf(a.idea)] - BOOKING_RANK[bookingOf(b.idea)]
+    || (a.idea.bookOn || '9999').localeCompare(b.idea.bookOn || '9999')
+    || b.i - a.i)
+  .map((x) => x.idea);
+
+export const foodSummary = (list) => {
+  const n = (b) => list.filter((i) => bookingOf(i) === b).length;
+  return [
+    `${list.length} place${list.length === 1 ? '' : 's'}`,
+    n('to-book') && `${n('to-book')} to book`,
+    n('booked') && `${n('booked')} booked`,
+  ].filter(Boolean).join(' · ');
+};

@@ -758,6 +758,97 @@ button.day-sleep:hover { border-color: color-mix(in srgb, var(--teal) 50%, trans
   .idea-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 }
 
+/* ---------- food ---------- */
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Phone and small desktops: each place is a card, with its City, Maps, Booking and When to book in a labelled grid. */
+.food-table { width: 100%; border-collapse: separate; border-spacing: 0; }
+.food-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.food-table tbody { display: grid; gap: 12px; }
+.food-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 14px;
+  padding: 18px 18px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--paper-edge);
+  background: var(--paper);
+}
+.food-place { grid-column: 1 / -1; display: grid; gap: 4px; min-width: 0; }
+.food-cell { display: grid; gap: 4px; align-content: start; min-width: 0; font-size: 14.5px; }
+.food-cell::before {
+  content: attr(data-label);
+  font: 500 10.5px/1.3 var(--sans);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.food-cell .badge { justify-self: start; }
+.food-none { color: var(--ink-2); }
+.food-note { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.food-map { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; font-size: 14px; color: var(--pink); text-decoration: none; justify-self: start; }
+.food-map:hover { text-decoration: underline; }
+.food-map .icon { width: 16px; height: 16px; }
+.food-actions { grid-column: 1 / -1; display: flex; align-items: center; gap: 2px; margin-left: -10px; border-top: 1px solid var(--line); padding-top: 4px; }
+
+.food-status {
+  justify-self: start;
+  max-width: 100%;
+  min-height: 34px;
+  padding: 4px 30px 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--paper-solid);
+  color: var(--ink);
+  font: 500 13px/1.2 var(--sans);
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: right 15px center, right 10px center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+span.food-status { padding-right: 12px; background-image: none; }
+.food-status.is-unsure { color: var(--ink-2); }
+.food-status.is-to-book { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 45%, transparent); background-color: color-mix(in srgb, var(--amber) 8%, var(--paper-solid)); }
+.food-status.is-booked { color: var(--teal); border-color: color-mix(in srgb, var(--teal) 40%, transparent); background-color: color-mix(in srgb, var(--teal-fill) 22%, var(--paper-solid)); }
+.food-status.is-walk-in { color: var(--ink-2); }
+.food-status option { color: var(--ink); background: var(--paper-solid); }
+
+/* Wide screens: a real table with a header row. Narrower desktops keep the cards, which fit. */
+@media (min-width: 1180px) {
+  .food-table {
+    border: 1px solid var(--paper-edge);
+    border-radius: 6px;
+    background: var(--paper);
+  }
+  .food-table thead { position: static; width: auto; height: auto; overflow: visible; clip-path: none; display: table-header-group; }
+  .food-table tbody { display: table-row-group; }
+  .food-row { display: table-row; padding: 0; border: 0; background: none; }
+  .food-table th {
+    padding: 14px 12px 10px;
+    border-bottom: 1px solid var(--line-strong);
+    text-align: left;
+    font: 500 10.5px/1.3 var(--sans);
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+    white-space: nowrap;
+  }
+  .food-table th:first-child,
+  .food-table td:first-child { padding-left: 20px; }
+  .food-table td { display: table-cell; padding: 14px 12px; vertical-align: top; border-bottom: 1px solid var(--line); }
+  .food-row:last-child td { border-bottom: 0; }
+  .food-place { width: 42%; }
+  .food-place > * + * { margin-top: 4px; }
+  .food-cell::before { content: none; }
+  .food-cell { white-space: nowrap; }
+  .food-cell .badge, .food-cell .food-map { display: inline-flex; }
+  .food-map { min-height: 34px; }
+  .food-actions { display: table-cell; margin: 0; padding: 6px 10px 6px 0; border-top: 0; white-space: nowrap; text-align: right; }
+}
+
 /* ---------- to-do ---------- */
 
 .todo-group { margin-top: 30px; scroll-margin-top: 16px; }

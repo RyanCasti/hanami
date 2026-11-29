@@ -4,6 +4,7 @@ import { normalize } from '../js/model.js';
 import { TODO_GROUPS } from '../js/model.js';
 import {
   titleWords, datesLine, dayGroups, daySubtitle, ideaFilters,
+  foodMapUrl, bookWhen, foodOrder, foodSummary,
   TODO_LABELS, todoSummary, stayGroupLabel, stayIndex, stayMapUrl,
 } from '../js/journal.js';
 
@@ -114,8 +115,8 @@ test('ideaFilters: All first, then each city with its count', () => {
   ]);
 });
 
-test('ideaFilters with a kind counts only that kind (the Food tab)', () => {
-  assert.deepEqual(ideaFilters(trip, 'food'), [
+test('ideaFilters counts only the ideas the tab shows (the Food tab passes its food)', () => {
+  assert.deepEqual(ideaFilters(trip, trip.ideas.filter((i) => i.kind === 'food')), [
     { value: 'all', label: 'All', count: 1 },
     { value: 'harbor', label: 'Harbor', count: 1 },
     { value: 'lake', label: 'Lake Town', count: 0 },
@@ -164,4 +165,45 @@ test('stayMapUrl builds a Google Maps search from name, area and city', () => {
   assert.equal(url.searchParams.get('api'), '1');
   assert.equal(url.searchParams.get('query'), 'Hotel One, Bayside, Tokyo, Japan');
   assert.equal(stayMapUrl(t, { name: '  ', group: 'tokyo' }), null);
+});
+
+test('foodMapUrl: own Maps link, else a Maps main link, else a search by name and city', () => {
+  const t = { cities: [{ id: 'harbor', name: 'Harbor' }] };
+  assert.deepEqual(foodMapUrl(t, { title: 'X', maps: 'https://maps.app.goo.gl/abc', url: 'https://ex.com' }), { href: 'https://maps.app.goo.gl/abc', search: false });
+  assert.deepEqual(foodMapUrl(t, { title: 'X', url: 'https://maps.app.goo.gl/zzz' }), { href: 'https://maps.app.goo.gl/zzz', search: false });
+  assert.deepEqual(foodMapUrl(t, { title: 'Noodle Bar', city: 'harbor', maps: 'javascript:alert(1)' }),
+    { href: 'https://www.google.com/maps/search/?api=1&query=Noodle%20Bar%2C%20Harbor%2C%20Japan', search: true });
+  assert.equal(foodMapUrl(t, { title: '  ' }), null);
+});
+
+test('bookWhen: what the When to book column says', () => {
+  const today = '2031-01-10';
+  assert.deepEqual(bookWhen({ booking: 'booked', bookOn: '2031-01-01' }, today), { text: 'Booked', tone: 'done' });
+  assert.deepEqual(bookWhen({ booking: 'walk-in' }, today), { text: 'No need', tone: 'none' });
+  assert.deepEqual(bookWhen({ booking: 'to-book' }, today), { text: 'Pick a date', tone: 'todo' });
+  assert.deepEqual(bookWhen({}, today), { text: '', tone: 'none' });
+  assert.deepEqual(bookWhen({ booking: 'to-book', bookOn: '2031-01-08' }, today), { text: 'Book now (from 8 Jan)', tone: 'overdue' });
+  assert.deepEqual(bookWhen({ booking: 'to-book', bookOn: today }, today), { text: 'Book today', tone: 'overdue' });
+  assert.deepEqual(bookWhen({ booking: 'to-book', bookOn: '2031-01-20' }, today), { text: 'Book 20 Jan', tone: 'soon' });
+  assert.deepEqual(bookWhen({ bookOn: '2031-03-01' }, today), { text: 'Book 1 Mar', tone: 'set' });
+  assert.deepEqual(bookWhen({ booking: 'to-book', bookOn: 'soon' }, today), { text: 'Pick a date', tone: 'todo' });
+});
+
+test('foodOrder: to book by date first, then not sure, walk-ins, booked; newest first within a group', () => {
+  const list = [
+    { id: 'a', booking: 'booked' },
+    { id: 'b', booking: 'to-book' },
+    { id: 'c', booking: 'to-book', bookOn: '2031-02-01' },
+    { id: 'd', booking: 'walk-in' },
+    { id: 'e' },
+    { id: 'f', booking: 'to-book', bookOn: '2031-01-15' },
+    { id: 'g' },
+  ];
+  assert.deepEqual(foodOrder(list).map((x) => x.id), ['f', 'c', 'b', 'g', 'e', 'd', 'a']);
+});
+
+test('foodSummary counts places, to book and booked', () => {
+  assert.equal(foodSummary([]), '0 places');
+  assert.equal(foodSummary([{ booking: 'walk-in' }]), '1 place');
+  assert.equal(foodSummary([{ booking: 'to-book' }, { booking: 'booked' }, {}]), '3 places · 1 to book · 1 booked');
 });

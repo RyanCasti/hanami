@@ -78,3 +78,16 @@ test('rejects things that are not a trip at all', () => {
   assert.ok(validateTrip(null).length > 0);
   assert.ok(validateTrip([]).length > 0);
 });
+
+test('food fields: maps must be https, booking from the list, bookOn a date', () => {
+  const t = good();
+  Object.assign(t.ideas[0], { maps: 'https://maps.app.goo.gl/x', booking: 'to-book', bookOn: '2031-02-01' });
+  assert.deepEqual(validateTrip(t), []);
+  Object.assign(t.ideas[0], { booking: null, bookOn: null, maps: null });
+  assert.deepEqual(validateTrip(t), []);
+  Object.assign(t.ideas[0], { maps: 'http://maps.example', booking: 'maybe', bookOn: '1 Feb' });
+  const out = validateTrip(t).join('\n');
+  assert.match(out, /ideas\[0\]\.maps/);
+  assert.match(out, /ideas\[0\]\.booking/);
+  assert.match(out, /ideas\[0\]\.bookOn/);
+});

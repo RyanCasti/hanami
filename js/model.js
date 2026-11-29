@@ -3,6 +3,8 @@ export const STATUSES = ['booked', 'picked', 'option', 'ruled-out'];
 export const SLOTS = ['morning', 'afternoon', 'evening'];
 export const TODO_GROUPS = ['decide', 'book', 'find', 'admin'];
 export const KINDS = ['food', 'see', 'shop', 'night', 'stay', 'other'];
+// Food only: does this place take bookings, and are we booked? null means not sure yet.
+export const BOOKING = ['walk-in', 'to-book', 'booked'];
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const COLLECTIONS = ['people', 'cities', 'days', 'ideas', 'todos', 'flights', 'stays', 'notes'];

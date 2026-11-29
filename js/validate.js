@@ -1,4 +1,4 @@
-import { GROUPS, STATUSES, SLOTS, TODO_GROUPS, KINDS, DATE_RE } from './model.js';
+import { GROUPS, STATUSES, SLOTS, TODO_GROUPS, KINDS, BOOKING, DATE_RE } from './model.js';
 import { addDays } from './dates.js';
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -53,6 +53,9 @@ export const validateTrip = (raw) => {
     need(x?.city === null || x?.city === undefined || cities.has(x.city), `ideas[${i}].city must be a city id or null`);
     person(x?.by, `ideas[${i}].by`, false);
     url(x?.url, `ideas[${i}].url`);
+    url(x?.maps, `ideas[${i}].maps`);
+    need(x?.booking === null || x?.booking === undefined || BOOKING.includes(x.booking), `ideas[${i}].booking must be one of ${BOOKING.join(', ')} or null`);
+    need(x?.bookOn === null || x?.bookOn === undefined || DATE_RE.test(x.bookOn), `ideas[${i}].bookOn must be YYYY-MM-DD or null`);
     arr(x?.hearts).forEach((h, j) => person(h, `ideas[${i}].hearts[${j}]`, false));
   });
   arr(raw.todos).forEach((x, i) => {
