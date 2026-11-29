@@ -852,7 +852,7 @@ button.day-sleep:hover { border-color: color-mix(in srgb, var(--teal) 50%, trans
 .stay.ruled-out .stay-name,
 .stay.ruled-out .stay-why { color: var(--ink-2); }
 .stay.ruled-out .stay-name { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--ink-2) 45%, transparent); }
-.stay-link { grid-column: 1 / -1; }
+.stay-link { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0 18px; min-width: 0; }
 
 .booked-card {
   position: relative;

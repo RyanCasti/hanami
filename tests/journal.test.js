@@ -4,7 +4,7 @@ import { normalize } from '../js/model.js';
 import { TODO_GROUPS } from '../js/model.js';
 import {
   titleWords, datesLine, dayGroups, daySubtitle, ideaFilters,
-  TODO_LABELS, todoSummary, stayGroupLabel, stayIndex,
+  TODO_LABELS, todoSummary, stayGroupLabel, stayIndex, stayMapUrl,
 } from '../js/journal.js';
 
 // Invented trip: this repo is public, so never use the real one here.
@@ -145,4 +145,13 @@ test('stayIndex lists flights, each stay group with its status, then notes', () 
   assert.equal(idx.find((s) => s.id === 'tokyo-last').note, 'To find');
   assert.deepEqual(idx[idx.length - 1], { id: 'notes', label: 'Good to know', note: '' });
   assert.deepEqual(stayIndex(normalize({})), []);
+});
+
+test('stayMapUrl builds a Google Maps search from name, area and city', () => {
+  const t = normalize({ ...raw, cities: [...raw.cities, { id: 'tokyo', name: 'Tokyo' }] });
+  const url = new URL(stayMapUrl(t, { name: 'Hotel One', area: 'Bayside', group: 'tokyo-last' }));
+  assert.equal(url.origin + url.pathname, 'https://www.google.com/maps/search/');
+  assert.equal(url.searchParams.get('api'), '1');
+  assert.equal(url.searchParams.get('query'), 'Hotel One, Bayside, Tokyo, Japan');
+  assert.equal(stayMapUrl(t, { name: '  ', group: 'tokyo' }), null);
 });

@@ -62,6 +62,15 @@ export const stayGroupLabel = (trip, group) => {
   return GROUP_CITY[group] ? `Last night, ${name}` : name;
 };
 
+export const stayMapUrl = (trip, stay) => {
+  const name = String(stay?.name ?? '').trim();
+  if (!name) return null;
+  const city = cityName(trip, GROUP_CITY[stay.group] || stay.group);
+  const area = String(stay.area ?? '').trim();
+  const query = [name, name.toLowerCase().includes(area.toLowerCase()) ? '' : area, city, 'Japan'].filter(Boolean).join(', ');
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+};
+
 const stayNote = (trip, group) => {
   const inGroup = trip.stays.filter((s) => s.group === group);
   if (inGroup.some((s) => s.status === 'booked')) return 'Booked';

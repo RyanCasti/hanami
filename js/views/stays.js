@@ -4,7 +4,8 @@ import { openSheet, field } from '../sheet.js';
 import { formatDay, formatShort, addDays } from '../dates.js';
 import { safeUrl, newId } from '../safe.js';
 import { linkChip, frame } from './days.js';
-import { stayGroupLabel, stayGroupsShown, stayIndex } from '../journal.js';
+import { stayGroupLabel, stayGroupsShown, stayIndex, stayMapUrl } from '../journal.js';
+import { linkKind } from '../safe.js';
 
 const STATUS_LABEL = { option: 'Option', picked: 'Picked', 'ruled-out': 'Ruled out', booked: 'Booked' };
 const NOTE_ICON = { weather: 'weather', bag: 'bag', onsen: 'onsen', torii: 'torii' };
@@ -55,6 +56,18 @@ const detailValue = (ctx, d) => {
   return h('span', {}, value);
 };
 
+const mapChip = (ctx, stay) => {
+  const href = stayMapUrl(ctx.trip, stay);
+  if (!href || (stay.url && linkKind(stay.url) === 'maps')) return null;
+  return h('a', { class: 'link-chip', href, target: '_blank', rel: 'noopener noreferrer', 'aria-label': `${stay.name} on Google Maps` }, icon('pin', 15), h('span', { class: 'link-chip-text' }, 'Map'));
+};
+
+const stayLinks = (ctx, stay) => {
+  const map = mapChip(ctx, stay);
+  const link = linkChip(stay.url);
+  return (map || link) && h('div', { class: 'stay-link' }, map, link);
+};
+
 const bookedCard = (ctx, stay) =>
   h('article', { class: 'booked-card' },
     frame(),
@@ -65,7 +78,7 @@ const bookedCard = (ctx, stay) =>
     Array.isArray(stay.nights) && stay.nights.length > 0 && h('p', { class: 'stay-area' },
       `${formatShort(stay.nights[0])} to ${formatShort(addDays(stay.nights[stay.nights.length - 1], 1))}, ${stay.nights.length} night${stay.nights.length === 1 ? '' : 's'}`),
     stay.why && h('p', { class: 'stay-why' }, stay.why),
-    linkChip(stay.url),
+    stayLinks(ctx, stay),
     Array.isArray(stay.details) && stay.details.length > 0 && h('dl', { class: 'details' },
       ...stay.details.map((d) =>
         h('div', { class: 'detail' },
@@ -112,7 +125,7 @@ const stayRow = (ctx, stay) =>
       on: { click: () => statusSheet(ctx, stay) },
     }, STATUS_LABEL[stay.status]),
     stay.why && h('p', { class: 'stay-why' }, stay.why),
-    stay.url && h('div', { class: 'stay-link' }, linkChip(stay.url)));
+    stayLinks(ctx, stay));
 
 const addStaySheet = (ctx, group) => {
   openSheet({
