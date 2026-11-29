@@ -62,6 +62,8 @@ const bookedCard = (ctx, stay) =>
       h('h3', { class: 'stay-name' }, stay.name),
       h('span', { class: 'badge booked' }, 'Booked')),
     stay.area && h('p', { class: 'stay-area' }, stay.area),
+    Array.isArray(stay.nights) && stay.nights.length > 0 && h('p', { class: 'stay-area' },
+      `${formatShort(stay.nights[0])} to ${formatShort(addDays(stay.nights[stay.nights.length - 1], 1))}, ${stay.nights.length} night${stay.nights.length === 1 ? '' : 's'}`),
     stay.why && h('p', { class: 'stay-why' }, stay.why),
     linkChip(stay.url),
     Array.isArray(stay.details) && stay.details.length > 0 && h('dl', { class: 'details' },

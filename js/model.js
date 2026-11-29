@@ -51,8 +51,13 @@ export const normalize = (raw) => {
 
 export const personName = (trip, id) => trip.people.find((p) => p.id === id)?.name || 'Someone';
 
-export const stayFor = (trip, group) => {
-  const inGroup = trip.stays.filter((s) => s.group === group);
+// A stay may list the exact `nights` it covers (YYYY-MM-DD, the check-in date of each night).
+// When a date is given, stays whose `nights` leave that date out are skipped, so two hotels
+// in one stop each show on their own night. Stays without `nights` cover the whole stop.
+const coversNight = (s, date) => !date || !Array.isArray(s.nights) || s.nights.includes(date);
+
+export const stayFor = (trip, group, date) => {
+  const inGroup = trip.stays.filter((s) => s.group === group && coversNight(s, date));
   return inGroup.find((s) => s.status === 'booked') || inGroup.find((s) => s.status === 'picked') || null;
 };
 

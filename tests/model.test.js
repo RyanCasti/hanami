@@ -93,6 +93,14 @@ test('lookups', () => {
   assert.equal(stayFor(t, 'hakone').id, 'b');
   assert.equal(stayFor(t, 'fuji').id, 'c');
   assert.equal(stayFor(t, 'kyoto'), null);
+  const split = { stays: [
+    { id: 'n1', group: 'hakone', status: 'booked', nights: ['2027-01-26'] },
+    { id: 'n2', group: 'hakone', status: 'booked', nights: ['2027-01-27'] },
+  ] };
+  assert.equal(stayFor(split, 'hakone', '2027-01-26').id, 'n1');
+  assert.equal(stayFor(split, 'hakone', '2027-01-27').id, 'n2');
+  assert.equal(stayFor({ stays: [{ id: 'n2', group: 'hakone', status: 'booked', nights: ['2027-01-27'] }] }, 'hakone', '2027-01-26'), null);
+  assert.equal(stayFor(t, 'fuji', '2027-01-28').id, 'c');
   assert.equal(cityOf(t, 'tokyo').name, 'Tokyo');
   assert.equal(cityOf(t, 'nope'), null);
 });

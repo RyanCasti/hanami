@@ -67,6 +67,10 @@ export const validateTrip = (raw) => {
     enumOf(x?.group, GROUPS, `stays[${i}].group`);
     enumOf(x?.status, STATUSES, `stays[${i}].status`);
     url(x?.url, `stays[${i}].url`);
+    if (x?.nights !== undefined) {
+      need(Array.isArray(x.nights) && x.nights.length > 0 && x.nights.every((n) => DATE_RE.test(n ?? '')), `stays[${i}].nights must be a list of YYYY-MM-DD dates`);
+      if (Array.isArray(x.nights)) x.nights.forEach((n) => need(days.some((d) => d.date === n && d.sleep === x.group), `stays[${i}].nights has ${JSON.stringify(n)}, which is not a night in ${x.group}`));
+    }
   });
   arr(raw.flights).forEach((x, i) => seeId(x?.id, `flights[${i}]`));
   arr(raw.notes).forEach((x, i) => seeId(x?.id, `notes[${i}]`));
