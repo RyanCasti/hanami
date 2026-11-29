@@ -1,9 +1,9 @@
 // Pure helpers for the top band and the left rail. No DOM here, so they are unit-tested.
-import { cityOf, GROUPS, TODO_GROUPS, BOOKING } from './model.js';
+import { cityOf, GROUPS, TODO_GROUPS, BOOKING, MEALS } from './model.js';
 import { formatLong, formatShort, weekdayShort, addDays } from './dates.js';
 import { safeUrl, linkKind } from './safe.js';
 
-const cityName = (trip, id) => cityOf(trip, id)?.name || id || '';
+export const cityName = (trip, id) => cityOf(trip, id)?.name || id || '';
 const same = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
 
 export const titleWords = (trip) => {
@@ -138,4 +138,31 @@ export const foodSummary = (list) => {
     n('to-book') && `${n('to-book')} to book`,
     n('booked') && `${n('booked')} booked`,
   ].filter(Boolean).join(' · ');
+};
+
+export const MEAL_LABELS = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner' };
+export const mealsOf = (idea) => (Array.isArray(idea?.meals) ? MEALS.filter((m) => idea.meals.includes(m)) : []);
+export const mealsText = (idea) => mealsOf(idea).map((m) => MEAL_LABELS[m]).join(', ');
+
+// A day's food, meal by meal: each planned stop with the food place it came from (if it still exists).
+export const dayMeals = (trip, day) => MEALS.map((meal) => ({
+  meal,
+  label: MEAL_LABELS[meal],
+  items: day.plan
+    .filter((p) => p.meal === meal)
+    .sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'))
+    .map((plan) => ({ plan, idea: trip.ideas.find((i) => i.id === plan.ideaId) || null })),
+}));
+
+// Food to offer when adding a meal to a day: this city's places for that meal first, then the rest of
+// this city's food, then food in other cities. Places already on this day are left out.
+export const mealChoices = (trip, day, meal) => {
+  const onDay = new Set(day.plan.map((p) => p.ideaId).filter(Boolean));
+  const food = trip.ideas.filter((i) => isFood(i) && !onDay.has(i.id));
+  const here = food.filter((i) => i.city === day.city);
+  return {
+    suggested: here.filter((i) => mealsOf(i).includes(meal)),
+    city: here.filter((i) => !mealsOf(i).includes(meal)),
+    elsewhere: food.filter((i) => i.city !== day.city),
+  };
 };

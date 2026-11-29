@@ -1,13 +1,14 @@
 // The Food tab: places to eat, each with a Maps link, whether it needs booking, and when to book.
 import { h, add, clear } from '../dom.js';
 import { icon } from '../icons.js';
-import { openSheet, field, choiceChips, confirmSheet } from '../sheet.js';
+import { openSheet, field, choiceChips, toggleChips, confirmSheet } from '../sheet.js';
 import { todayIso } from '../dates.js';
-import { cityOf } from '../model.js';
+import { cityOf, MEALS } from '../model.js';
 import { safeUrl, hostLabel, newId } from '../safe.js';
 import { linkChip } from './days.js';
 import { pinSheet, heartButton, plannedFor, cityRail } from './ideas.js';
-import { isFood, foodMapUrl, bookWhen, foodOrder, foodSummary } from '../journal.js';
+import { isFood, bookWhen, foodOrder, foodSummary, mealsOf, mealsText, MEAL_LABELS } from '../journal.js';
+import { whenBadge, mapLink } from './meals.js';
 
 // The order the booking choice offers. '' stands for "not sure" (stored as null).
 const BOOKING_INFO = [
@@ -16,7 +17,6 @@ const BOOKING_INFO = [
   { value: 'booked', label: 'Booked' },
   { value: 'walk-in', label: 'No booking needed' },
 ];
-const BADGE = { overdue: 'overdue', soon: 'tbc', done: 'booked', todo: '', set: '' };
 
 let filter = 'all';
 
@@ -33,6 +33,7 @@ const foodSheet = (ctx, idea = null) => {
       const note = h('textarea', { class: 'input', maxLength: 600, placeholder: 'What to order, opening hours, how bookings work' });
       note.value = idea?.note || '';
       const city = choiceChips({ label: 'City', value: idea?.city ?? null, allowNone: true, options: trip.cities.map((c) => ({ value: c.id, label: c.name })) });
+      const meals = toggleChips({ label: 'Good for', values: mealsOf(idea), options: MEALS.map((m) => ({ value: m, label: MEAL_LABELS[m] })) });
       const booking = choiceChips({ label: 'Booking', value: idea?.booking ?? '', options: BOOKING_INFO });
       const bookOn = h('input', { class: 'input', type: 'date', value: idea?.bookOn || '' });
       const whenField = field('When to book', bookOn, 'The day to book: when bookings open, or your own deadline');
@@ -53,6 +54,7 @@ const foodSheet = (ctx, idea = null) => {
           url,
           note: note.value.trim(),
           city: city.value,
+          meals: meals.value,
           booking: booking.value || null,
           bookOn: whenField.hidden ? null : bookOn.value || null,
         };
@@ -70,6 +72,7 @@ const foodSheet = (ctx, idea = null) => {
         field('Google Maps link', maps, 'In Google Maps: Share, then Copy link. Leave empty to search by name.'),
         field('Other link', link, 'Instagram, Tabelog, the restaurant site'),
         h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'City'), city),
+        h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Good for'), meals, h('span', { class: 'field-hint' }, 'Pick any that fit')),
         h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Booking'), booking),
         whenField,
         field('Note', note),
@@ -105,26 +108,20 @@ const bookingCell = (ctx, idea) => {
 
 const foodRow = (ctx, idea, today) => {
   const { trip } = ctx;
-  const map = foodMapUrl(trip, idea);
+  const map = mapLink(trip, idea);
   const when = bookWhen(idea, today);
   const planned = plannedFor(trip, idea);
   return h('tr', { class: 'food-row' },
     h('td', { class: 'food-place' },
       h('h3', { class: 'idea-title' }, idea.title || 'Untitled'),
       idea.note && h('p', { class: 'idea-note food-note' }, idea.note),
-      linkChip(idea.url),
+      h('div', { class: 'food-links' }, map, linkChip(idea.url)),
       planned.length > 0 && h('p', { class: 'idea-pinned' }, `Planned for ${planned.join(' and ')}`)),
     h('td', { class: 'food-cell', dataset: { label: 'City' } }, cityOf(trip, idea.city)?.name || h('span', { class: 'food-none' }, 'Anywhere')),
-    h('td', { class: 'food-cell', dataset: { label: 'Maps' } },
-      map
-        ? h('a', { class: 'food-map', href: map.href, target: '_blank', rel: 'noopener noreferrer', 'aria-label': `${map.search ? 'Search Google Maps for' : 'Open in Google Maps:'} ${idea.title}` },
-          icon('pin', 16), map.search ? 'Search' : 'Open')
-        : h('span', { class: 'food-none' }, 'None')),
+    h('td', { class: 'food-cell', dataset: { label: 'Good for' } }, mealsText(idea) || h('span', { class: 'food-none' }, 'Any time')),
     h('td', { class: 'food-cell', dataset: { label: 'Booking' } }, bookingCell(ctx, idea)),
     h('td', { class: 'food-cell', dataset: { label: 'When to book' } },
-      when.text
-        ? (when.tone === 'none' ? h('span', { class: 'food-none' }, when.text) : h('span', { class: `badge ${BADGE[when.tone]}`.trim() }, when.text))
-        : h('span', { class: 'food-none' }, 'Not set')),
+      when.tone === 'none' ? h('span', { class: 'food-none' }, when.text || 'Not set') : whenBadge(idea, today)),
     h('td', { class: 'food-actions' },
       heartButton(ctx, idea),
       !ctx.readOnly && h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Plan it for a day', on: { click: () => pinSheet(ctx, idea) } }, icon('calendarPin', 20)),
@@ -154,12 +151,12 @@ export const render = ({ main: root, rail }, ctx) => {
       shown.length
         ? h('table', { class: 'food-table' },
           h('thead', {}, h('tr', {},
-            ...['Place', 'City', 'Maps', 'Booking', 'When to book'].map((t) => h('th', { scope: 'col' }, t)),
+            ...['Place', 'City', 'Good for', 'Booking', 'When to book'].map((t) => h('th', { scope: 'col' }, t)),
             h('th', { scope: 'col' }, h('span', { class: 'sr-only' }, 'Actions')))),
           h('tbody', {}, shown.map((i) => foodRow(ctx, i, today))))
         : h('div', { class: 'empty' },
           h('strong', {}, filter === 'all' ? 'No places to eat yet' : `Nothing to eat in ${cityOf(trip, filter)?.name || ''} yet`),
-          'Add a ramen shop, a sushi counter or a cafe, with its Maps link and when to book.'),
+          'Add a ramen shop, a sushi counter or a cafe, with its Maps link, the meals it suits and when to book.'),
     );
   };
   draw();

@@ -4,7 +4,7 @@ import { normalize } from '../js/model.js';
 import { TODO_GROUPS } from '../js/model.js';
 import {
   titleWords, datesLine, dayGroups, daySubtitle, ideaFilters,
-  foodMapUrl, bookWhen, foodOrder, foodSummary,
+  foodMapUrl, bookWhen, foodOrder, foodSummary, dayMeals, mealChoices, mealsText,
   TODO_LABELS, todoSummary, stayGroupLabel, stayIndex, stayMapUrl,
 } from '../js/journal.js';
 
@@ -206,4 +206,37 @@ test('foodSummary counts places, to book and booked', () => {
   assert.equal(foodSummary([]), '0 places');
   assert.equal(foodSummary([{ booking: 'walk-in' }]), '1 place');
   assert.equal(foodSummary([{ booking: 'to-book' }, { booking: 'booked' }, {}]), '3 places · 1 to book · 1 booked');
+});
+
+test('dayMeals: each meal holds any number of food stops, by time, with their food place', () => {
+  const t = { ideas: [{ id: 'f1', kind: 'food', title: 'Noodles' }] };
+  const day = { plan: [
+    { id: 'a', slot: 'afternoon', meal: 'lunch', text: 'Noodles', time: '13:00', ideaId: 'f1' },
+    { id: 'b', slot: 'afternoon', meal: 'lunch', text: 'Dumplings', time: '12:00', ideaId: 'gone' },
+    { id: 'c', slot: 'evening', text: 'Temple walk' },
+  ] };
+  const meals = dayMeals(t, day);
+  assert.deepEqual(meals.map((m) => [m.meal, m.items.map((i) => i.plan.id)]), [['breakfast', []], ['lunch', ['b', 'a']], ['dinner', []]]);
+  assert.equal(meals[1].items[1].idea.title, 'Noodles');
+  assert.equal(meals[1].items[0].idea, null);
+});
+
+test('mealChoices: this city for that meal first, then the rest of the city, then elsewhere; skips what is on the day', () => {
+  const t = { ideas: [
+    { id: 'a', kind: 'food', city: 'harbor', meals: ['lunch'] },
+    { id: 'b', kind: 'food', city: 'harbor', meals: ['dinner'] },
+    { id: 'c', kind: 'food', city: 'harbor' },
+    { id: 'd', kind: 'food', city: 'old', meals: ['lunch'] },
+    { id: 'e', kind: 'see', city: 'harbor' },
+    { id: 'f', kind: 'food', city: 'harbor', meals: ['lunch', 'dinner'] },
+  ] };
+  const day = { city: 'harbor', plan: [{ id: 'p', ideaId: 'f' }] };
+  const ids = (l) => l.map((i) => i.id);
+  const c = mealChoices(t, day, 'lunch');
+  assert.deepEqual([ids(c.suggested), ids(c.city), ids(c.elsewhere)], [['a'], ['b', 'c'], ['d']]);
+});
+
+test('mealsText lists meals in day order and ignores junk', () => {
+  assert.equal(mealsText({ meals: ['dinner', 'breakfast', 'brunch'] }), 'Breakfast, Dinner');
+  assert.equal(mealsText({}), '');
 });

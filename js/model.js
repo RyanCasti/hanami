@@ -5,6 +5,10 @@ export const TODO_GROUPS = ['decide', 'book', 'find', 'admin'];
 export const KINDS = ['food', 'see', 'shop', 'night', 'stay', 'other'];
 // Food only: does this place take bookings, and are we booked? null means not sure yet.
 export const BOOKING = ['walk-in', 'to-book', 'booked'];
+// Meals a food place suits (an idea's `meals`), and the meal a planned food stop is for (a plan item's `meal`).
+export const MEALS = ['breakfast', 'lunch', 'dinner'];
+// Each meal also sits in the day slot it falls in, so older code that reads `slot` still makes sense of it.
+export const MEAL_SLOT = { breakfast: 'morning', lunch: 'afternoon', dinner: 'evening' };
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const COLLECTIONS = ['people', 'cities', 'days', 'ideas', 'todos', 'flights', 'stays', 'notes'];

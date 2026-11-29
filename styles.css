@@ -676,6 +676,36 @@ button.day-sleep:hover { border-color: color-mix(in srgb, var(--teal) 50%, trans
 .plan-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--ink-2); }
 .plan-meta .icon { width: 14px; height: 14px; color: var(--teal); }
 
+/* Food on the day: Breakfast, Lunch and Dinner, each with any number of food cards. */
+.meals { margin-top: 30px; padding-top: 22px; border-top: 1px solid var(--line); display: grid; gap: 16px; }
+.meals-title { display: flex; align-items: center; gap: 8px; font: 500 11.5px/1.4 var(--sans); letter-spacing: 0.32em; text-transform: uppercase; color: var(--pink); }
+.meals-title .icon { width: 18px; height: 18px; }
+.meal { min-width: 0; }
+.meal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; }
+.meal-label { font: 500 20px/1.2 var(--serif); }
+.meal-empty { font: italic 400 16px/1.4 var(--serif); color: var(--ink-2); }
+.meal-list { display: grid; gap: 8px; }
+.meal-card {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  padding: 10px 4px 10px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--paper-edge);
+  background: color-mix(in srgb, var(--pink-fill) 5%, var(--paper-solid));
+}
+.meal-tile { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: color-mix(in srgb, var(--pink-fill) 12%, var(--paper-solid)); color: var(--pink); }
+.meal-body { min-width: 0; display: grid; gap: 2px; }
+.meal-name { font: 500 18px/1.3 var(--serif); overflow-wrap: anywhere; }
+.meal-meta { display: flex; align-items: center; gap: 4px 12px; flex-wrap: wrap; font-size: 12.5px; color: var(--ink-2); }
+.meal-meta .food-map { min-height: 32px; font-size: 13px; }
+.meal-new { gap: 8px; }
+@media (min-width: 960px) {
+  .meals { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 24px; }
+  .meals-title { grid-column: 1 / -1; }
+}
+
 /* Desktop: one large card at a time; the rail and the arrow keys move between days. */
 @media (min-width: 960px) {
   .day-track { display: block; overflow: visible; margin: 0; padding: 0; }
@@ -789,6 +819,8 @@ button.day-sleep:hover { border-color: color-mix(in srgb, var(--teal) 50%, trans
 .food-note { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .food-map { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; font-size: 14px; color: var(--pink); text-decoration: none; justify-self: start; }
 .food-map:hover { text-decoration: underline; }
+.food-links { display: flex; align-items: center; gap: 4px 16px; flex-wrap: wrap; }
+.food-links .link-chip { margin: 0; min-height: 32px; }
 .food-map .icon { width: 16px; height: 16px; }
 .food-actions { grid-column: 1 / -1; display: flex; align-items: center; gap: 2px; margin-left: -10px; border-top: 1px solid var(--line); padding-top: 4px; }
 
@@ -840,7 +872,7 @@ span.food-status { padding-right: 12px; background-image: none; }
   .food-table td:first-child { padding-left: 20px; }
   .food-table td { display: table-cell; padding: 14px 12px; vertical-align: top; border-bottom: 1px solid var(--line); }
   .food-row:last-child td { border-bottom: 0; }
-  .food-place { width: 42%; }
+  .food-place { width: 40%; }
   .food-place > * + * { margin-top: 4px; }
   .food-cell::before { content: none; }
   .food-cell { white-space: nowrap; }

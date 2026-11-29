@@ -1,4 +1,4 @@
-import { GROUPS, STATUSES, SLOTS, TODO_GROUPS, KINDS, BOOKING, DATE_RE } from './model.js';
+import { GROUPS, STATUSES, SLOTS, TODO_GROUPS, KINDS, BOOKING, MEALS, DATE_RE } from './model.js';
 import { addDays } from './dates.js';
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -38,6 +38,7 @@ export const validateTrip = (raw) => {
       enumOf(p?.slot, SLOTS, `${w}.plan[${j}].slot`);
       person(p?.by, `${w}.plan[${j}].by`);
       url(p?.url, `${w}.plan[${j}].url`);
+      need(p?.meal === null || p?.meal === undefined || MEALS.includes(p.meal), `${w}.plan[${j}].meal must be one of ${MEALS.join(', ')} or null`);
     });
   });
   if (DATE_RE.test(trip.start ?? '')) {
@@ -55,6 +56,7 @@ export const validateTrip = (raw) => {
     url(x?.url, `ideas[${i}].url`);
     url(x?.maps, `ideas[${i}].maps`);
     need(x?.booking === null || x?.booking === undefined || BOOKING.includes(x.booking), `ideas[${i}].booking must be one of ${BOOKING.join(', ')} or null`);
+    need(x?.meals === undefined || (Array.isArray(x.meals) && x.meals.every((m) => MEALS.includes(m))), `ideas[${i}].meals must be a list from ${MEALS.join(', ')}`);
     need(x?.bookOn === null || x?.bookOn === undefined || DATE_RE.test(x.bookOn), `ideas[${i}].bookOn must be YYYY-MM-DD or null`);
     arr(x?.hearts).forEach((h, j) => person(h, `ideas[${i}].hearts[${j}]`, false));
   });

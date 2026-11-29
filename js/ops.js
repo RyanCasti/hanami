@@ -1,7 +1,7 @@
 import { todayIso, formatDay } from './dates.js';
 import { GROUPS, STATUSES, personName } from './model.js';
 
-const IDEA_FIELDS = ['title', 'url', 'note', 'city', 'kind', 'maps', 'booking', 'bookOn'];
+const IDEA_FIELDS = ['title', 'url', 'note', 'city', 'kind', 'maps', 'booking', 'bookOn', 'meals'];
 const BOOKING_WORDS = { 'walk-in': 'no booking needed', 'to-book': 'to book', booked: 'booked' };
 const STAY_FIELDS = ['group', 'name', 'area', 'why', 'url'];
 const STATUS_VERBS = {
@@ -44,7 +44,7 @@ const handlers = {
     const day = t.days.find((d) => d.date === date);
     if (!day || !item?.id || day.plan.some((p) => p.id === item.id)) return null;
     day.plan.push({ time: null, url: null, ideaId: null, ...item, by });
-    return `planned "${item.text}" for ${formatDay(date)}`;
+    return item.meal ? `planned "${item.text}" for ${item.meal} on ${formatDay(date)}` : `planned "${item.text}" for ${formatDay(date)}`;
   },
   deletePlan(t, { date, id }) {
     const day = t.days.find((d) => d.date === date);

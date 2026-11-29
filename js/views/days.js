@@ -4,7 +4,8 @@ import { openSheet, field, confirmSheet } from '../sheet.js';
 import { formatDay, formatFull, todayIso } from '../dates.js';
 import { stayFor, cityOf, personName, SLOTS } from '../model.js';
 import { safeUrl, hostLabel, linkKind, newId, safeStorage } from '../safe.js';
-import { dayGroups, daySubtitle } from '../journal.js';
+import { dayGroups, daySubtitle, isFood } from '../journal.js';
+import { dayFood } from './meals.js';
 
 export const SLOT_INFO = {
   morning: { label: 'Morning' },
@@ -65,7 +66,8 @@ const addPlanSheet = (ctx, day, slot) => {
         submit({ text: text.value.trim(), time: time.value || null, url: safeUrl(url) });
       };
       const pinned = new Set(trip.days.flatMap((d) => d.plan.map((p) => p.ideaId)).filter(Boolean));
-      const nearby = trip.ideas.filter((i) => i.city === day.city && !pinned.has(i.id));
+      // Food has its own Breakfast, Lunch and Dinner rows on the day, so it isn't offered here.
+      const nearby = trip.ideas.filter((i) => i.city === day.city && !pinned.has(i.id) && !isFood(i));
       add(body,
         field('What', text),
         field('Time (optional)', time),
@@ -144,13 +146,14 @@ const dayCard = (ctx, day, n) => {
         h('span', { class: 'timeline-text' }, t.text)))),
     h('div', { class: 'slots' },
       ...SLOTS.map((slot) => {
-        const items = day.plan.filter((p) => p.slot === slot).sort(sortPlan);
+        const items = day.plan.filter((p) => p.slot === slot && !p.meal).sort(sortPlan);
         return h('section', { class: 'slot' },
           h('div', { class: 'slot-head' },
             h('h3', { class: 'slot-name' }, SLOT_INFO[slot].label),
             !ctx.readOnly && h('button', { type: 'button', class: 'slot-add', 'aria-label': `Add to ${SLOT_INFO[slot].label.toLowerCase()}`, on: { click: () => addPlanSheet(ctx, day, slot) } }, icon('plus'), 'Add')),
           items.length ? items.map((p) => planItem(ctx, day, p)) : h('p', { class: 'slot-empty' }, 'Nothing planned yet'));
-      })));
+      })),
+    dayFood(ctx, day));
 };
 
 const typing = (el) => el instanceof Element && el.closest('input, textarea, select, [contenteditable="true"]') !== null;

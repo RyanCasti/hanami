@@ -2,10 +2,10 @@ import { h, add, clear } from '../dom.js';
 import { icon } from '../icons.js';
 import { openSheet, field, choiceChips, confirmSheet } from '../sheet.js';
 import { formatDay, todayIso } from '../dates.js';
-import { cityOf, personName, KINDS, SLOTS } from '../model.js';
+import { cityOf, personName, KINDS, SLOTS, MEALS, MEAL_SLOT } from '../model.js';
 import { safeUrl, hostLabel, linkKind, newId } from '../safe.js';
 import { linkChip, SLOT_INFO } from './days.js';
-import { ideaFilters, isFood } from '../journal.js';
+import { ideaFilters, isFood, mealsOf, MEAL_LABELS } from '../journal.js';
 
 const KIND_INFO = {
   food: { label: 'Food', icon: 'bowl' },
@@ -93,10 +93,14 @@ export const pinSheet = (ctx, idea) => {
       const planId = newId('plan');
       let done = false;
       const day = choiceChips({ label: 'Day', value: defaultDate, options: trip.days.map((d) => ({ value: d.date, label: `${formatDay(d.date).split(' ').slice(0, 2).join(' ')} ${cityOf(trip, d.city)?.name || ''}`.trim() })) });
-      const slot = choiceChips({ label: 'When', value: 'evening', options: SLOTS.map((s) => ({ value: s, label: SLOT_INFO[s].label })) });
+      // Food goes on the day as a meal (any number per meal); other ideas go in a morning, afternoon or evening slot.
+      const food = isFood(idea);
+      const slot = food
+        ? choiceChips({ label: 'Meal', value: mealsOf(idea)[0] || 'dinner', options: MEALS.map((m) => ({ value: m, label: MEAL_LABELS[m] })) })
+        : choiceChips({ label: 'When', value: 'evening', options: SLOTS.map((s) => ({ value: s, label: SLOT_INFO[s].label })) });
       add(body,
         h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Day'), day),
-        h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'When'), slot),
+        h('div', { class: 'field' }, h('span', { class: 'field-label' }, food ? 'Meal' : 'When'), slot),
         h('div', { class: 'sheet-actions' },
           h('button', {
             class: 'btn primary',
@@ -107,7 +111,8 @@ export const pinSheet = (ctx, idea) => {
                 done = true;
                 close();
                 const date = day.value;
-                ctx.commit({ type: 'addPlan', date, item: { id: planId, slot: slot.value, text: idea.title || 'Idea', time: null, url: safeUrl(idea.url) || safeUrl(idea.maps), ideaId: idea.id } });
+                const when = food ? { slot: MEAL_SLOT[slot.value], meal: slot.value } : { slot: slot.value };
+                ctx.commit({ type: 'addPlan', date, item: { id: planId, ...when, text: idea.title || 'Idea', time: null, url: safeUrl(idea.url) || safeUrl(idea.maps), ideaId: idea.id } });
                 ctx.go('days', date);
               },
             },
@@ -117,7 +122,7 @@ export const pinSheet = (ctx, idea) => {
   });
 };
 
-export const plannedFor = (trip, idea) => trip.days.flatMap((d) => d.plan.filter((p) => p.ideaId === idea.id).map((p) => `${formatDay(d.date)}, ${SLOT_INFO[p.slot].label.toLowerCase()}`));
+export const plannedFor = (trip, idea) => trip.days.flatMap((d) => d.plan.filter((p) => p.ideaId === idea.id).map((p) => `${formatDay(d.date)}, ${(MEAL_LABELS[p.meal] || SLOT_INFO[p.slot].label).toLowerCase()}`));
 
 export const heartButton = (ctx, idea) => {
   const loved = idea.hearts.includes(ctx.me);

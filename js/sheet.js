@@ -88,3 +88,23 @@ export const choiceChips = ({ options, value = null, label, allowNone = false })
   Object.defineProperty(group, 'value', { get: () => current });
   return group;
 };
+
+// Like choiceChips, but any number can be on. `value` is the list of chosen values, in option order.
+export const toggleChips = ({ options, values = [], label }) => {
+  const on = new Set(values);
+  const group = h('div', { class: 'chips', role: 'group', 'aria-label': label });
+  group.append(...options.map((opt) => h('button', {
+    type: 'button',
+    class: 'chip',
+    'aria-pressed': String(on.has(opt.value)),
+    on: {
+      click: (e) => {
+        if (on.has(opt.value)) on.delete(opt.value);
+        else on.add(opt.value);
+        e.currentTarget.setAttribute('aria-pressed', String(on.has(opt.value)));
+      },
+    },
+  }, opt.label)));
+  Object.defineProperty(group, 'value', { get: () => options.map((o) => o.value).filter((v) => on.has(v)) });
+  return group;
+};

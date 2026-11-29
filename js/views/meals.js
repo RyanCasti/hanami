@@ -1,0 +1,115 @@
+// Food on the day view: Breakfast, Lunch and Dinner, each holding any number of food stops.
+import { h, add } from '../dom.js';
+import { icon } from '../icons.js';
+import { openSheet, field, confirmSheet } from '../sheet.js';
+import { formatDay, todayIso } from '../dates.js';
+import { MEAL_SLOT } from '../model.js';
+import { safeUrl, newId } from '../safe.js';
+import { linkChip } from './days.js';
+import { dayMeals, mealChoices, foodMapUrl, bookWhen, cityName } from '../journal.js';
+
+const BADGE = { overdue: 'overdue', soon: 'tbc', done: 'booked', todo: '', set: '' };
+
+// The booking pill a food place shows: Booked, Book 5 Dec, Book now. Nothing for walk-ins or unknowns.
+export const whenBadge = (idea, today = todayIso()) => {
+  const when = bookWhen(idea, today);
+  if (!when.text || when.tone === 'none') return null;
+  return h('span', { class: `badge ${BADGE[when.tone]}`.trim() }, when.text);
+};
+
+export const mapLink = (trip, idea, compact = false) => {
+  const map = foodMapUrl(trip, idea);
+  if (!map) return null;
+  return h('a', {
+    class: 'food-map',
+    href: map.href,
+    target: '_blank',
+    rel: 'noopener noreferrer',
+    'aria-label': `${map.search ? 'Search Google Maps for' : 'Open in Google Maps:'} ${idea.title}`,
+  }, icon('pin', 16), compact ? 'Maps' : map.search ? 'Search' : 'Open');
+};
+
+const mealSheet = (ctx, day, meal, label) => {
+  const { trip } = ctx;
+  openSheet({
+    title: `${label}, ${formatDay(day.date)}`,
+    build: (body, close) => {
+      let done = false;
+      const planId = newId('plan');
+      const ideaId = newId('idea');
+      const plan = (idea) => {
+        if (done) return;
+        done = true;
+        close();
+        ctx.commit({ type: 'addPlan', date: day.date, item: { id: planId, slot: MEAL_SLOT[meal], meal, text: idea.title || 'Food', time: null, url: safeUrl(idea.url) || safeUrl(idea.maps), ideaId: idea.id } });
+      };
+      const chips = (list) => h('div', { class: 'chips' }, ...list.map((idea) =>
+        h('button', { type: 'button', class: 'chip', on: { click: () => plan(idea) } }, idea.title || 'Untitled')));
+      const { suggested, city, elsewhere } = mealChoices(trip, day, meal);
+      const here = cityName(trip, day.city);
+
+      // Or a new place: it goes into the Food tab too, so it gets a booking status and Maps link.
+      const name = h('input', { class: 'input', maxLength: 120, placeholder: 'Name of the place', autocomplete: 'off' });
+      const maps = h('input', { class: 'input', type: 'url', inputMode: 'url', placeholder: 'https://maps.app.goo.gl/… (optional)', autocomplete: 'off' });
+      const error = h('p', { class: 'lock-error', role: 'alert' });
+      const addNew = async () => {
+        if (!name.value.trim()) return (error.textContent = 'Write the name of the place first.');
+        if (maps.value.trim() && !safeUrl(maps.value)) return (error.textContent = 'Maps links need to start with https://');
+        if (done) return;
+        const idea = { id: ideaId, kind: 'food', title: name.value.trim(), url: null, maps: safeUrl(maps.value), note: '', city: day.city || null, booking: null, bookOn: null, meals: [meal] };
+        await ctx.commit({ type: 'addIdea', idea });
+        plan(idea);
+      };
+      name.addEventListener('keydown', (e) => e.key === 'Enter' && addNew());
+
+      add(body,
+        suggested.length > 0 && h('div', { class: 'field' }, h('span', { class: 'field-label' }, `${label} in ${here}`), chips(suggested)),
+        city.length > 0 && h('div', { class: 'field' }, h('span', { class: 'field-label' }, `More food in ${here}`), chips(city)),
+        elsewhere.length > 0 && h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Food in other cities'), chips(elsewhere)),
+        !suggested.length && !city.length && !elsewhere.length && h('p', { class: 'sheet-text' }, 'No places in the Food tab yet. Add one here.'),
+        h('div', { class: 'field meal-new' }, h('span', { class: 'field-label' }, 'Or a new place'), name, maps),
+        error,
+        h('div', { class: 'sheet-actions' }, h('button', { class: 'btn primary', type: 'button', on: { click: addNew } }, 'Add new place')),
+      );
+    },
+  });
+};
+
+const foodCard = (ctx, day, { plan, idea }, today) => {
+  const { trip } = ctx;
+  const place = idea || { title: plan.text, url: plan.url, city: day.city };
+  return h('div', { class: 'meal-card' },
+    h('span', { class: 'meal-tile', 'aria-hidden': 'true' }, icon('bowl', 18)),
+    h('div', { class: 'meal-body' },
+      h('p', { class: 'meal-name' }, place.title || plan.text || 'Food'),
+      h('div', { class: 'meal-meta' },
+        plan.time && h('span', {}, plan.time),
+        idea && whenBadge(idea, today),
+        mapLink(trip, place, true),
+        idea && idea.url !== plan.url ? linkChip(idea.url) : linkChip(plan.url))),
+    !ctx.readOnly && h('button', {
+      type: 'button',
+      class: 'icon-btn small',
+      'aria-label': `Remove ${plan.text}`,
+      on: {
+        click: async () => {
+          const ok = await confirmSheet({ title: 'Take this off the day?', text: `"${plan.text}" comes off ${formatDay(day.date)}. It stays in the Food tab.`, confirmLabel: 'Remove' });
+          if (ok) await ctx.commit({ type: 'deletePlan', date: day.date, id: plan.id });
+        },
+      },
+    }, icon('close')));
+};
+
+export const dayFood = (ctx, day) => {
+  const today = todayIso();
+  return h('section', { class: 'meals', 'aria-label': 'Food' },
+    h('h3', { class: 'meals-title' }, icon('bowl', 18), 'Food'),
+    ...dayMeals(ctx.trip, day).map(({ meal, label, items }) =>
+      h('div', { class: 'meal' },
+        h('div', { class: 'meal-head' },
+          h('h4', { class: 'meal-label' }, label),
+          !ctx.readOnly && h('button', { type: 'button', class: 'slot-add', 'aria-label': `Add ${label.toLowerCase()}`, on: { click: () => mealSheet(ctx, day, meal, label) } }, icon('plus'), 'Add')),
+        items.length
+          ? h('div', { class: 'meal-list' }, items.map((it) => foodCard(ctx, day, it, today)))
+          : h('p', { class: 'meal-empty' }, 'Not picked yet'))));
+};

@@ -91,3 +91,15 @@ test('food fields: maps must be https, booking from the list, bookOn a date', ()
   assert.match(out, /ideas\[0\]\.booking/);
   assert.match(out, /ideas\[0\]\.bookOn/);
 });
+
+test('meals: ideas list meals, plan items name one meal', () => {
+  const t = good();
+  t.ideas[0].meals = ['lunch', 'dinner'];
+  t.days[0].plan[0].meal = 'dinner';
+  assert.deepEqual(validateTrip(t), []);
+  t.ideas[0].meals = ['brunch'];
+  t.days[0].plan[0].meal = 'supper';
+  const out = validateTrip(t).join('\n');
+  assert.match(out, /ideas\[0\]\.meals/);
+  assert.match(out, /plan\[0\]\.meal/);
+});

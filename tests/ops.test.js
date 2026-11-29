@@ -127,6 +127,16 @@ test('food: booking fields save, and a booking-only change reads as a status cha
   assert.equal(booked.message, 'Ben: marked "Sushi" as booked');
 });
 
+test('several lunches on one day, each saved with its meal', () => {
+  let t = fixture();
+  for (const id of ['l1', 'l2']) t = applyOp(t, { type: 'addPlan', date: '2031-03-01', item: { id, slot: 'afternoon', meal: 'lunch', text: id } }, 'p1').trip;
+  assert.deepEqual(t.days[0].plan.map((p) => [p.id, p.meal]), [['l1', 'lunch'], ['l2', 'lunch']]);
+  const r = applyOp(t, { type: 'addPlan', date: '2031-03-01', item: { id: 'd1', slot: 'evening', meal: 'dinner', text: 'Sushi' } }, 'p1');
+  assert.equal(r.message, 'Ana: planned "Sushi" for dinner on Sat 1 Mar');
+  const m = applyOp(t, { type: 'editIdea', id: 'i1', fields: { meals: ['breakfast'] } }, 'p1');
+  assert.deepEqual(m.trip.ideas[0].meals, ['breakfast']);
+});
+
 test('renamePerson trims and ignores empty names', () => {
   const r = applyOp(fixture(), { type: 'renamePerson', id: 'p2', name: '  Bea ' }, 'p1');
   assert.equal(r.trip.people[1].name, 'Bea');
