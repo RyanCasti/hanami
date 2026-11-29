@@ -133,8 +133,8 @@ test('several lunches on one day, each saved with its meal', () => {
   assert.deepEqual(t.days[0].plan.map((p) => [p.id, p.meal]), [['l1', 'lunch'], ['l2', 'lunch']]);
   const r = applyOp(t, { type: 'addPlan', date: '2031-03-01', item: { id: 'd1', slot: 'evening', meal: 'dinner', text: 'Sushi' } }, 'p1');
   assert.equal(r.message, 'Ana: planned "Sushi" for dinner on Sat 1 Mar');
-  const m = applyOp(t, { type: 'editIdea', id: 'i1', fields: { meals: ['breakfast'] } }, 'p1');
-  assert.deepEqual(m.trip.ideas[0].meals, ['breakfast']);
+  const m = applyOp(t, { type: 'editIdea', id: 'i1', fields: { meals: ['breakfast'], hours: '07:00–10:00' } }, 'p1');
+  assert.deepEqual([m.trip.ideas[0].meals, m.trip.ideas[0].hours], [['breakfast'], '07:00–10:00']);
 });
 
 test('renamePerson trims and ignores empty names', () => {

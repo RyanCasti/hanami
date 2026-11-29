@@ -698,6 +698,8 @@ button.day-sleep:hover { border-color: color-mix(in srgb, var(--teal) 50%, trans
 .meal-tile { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: color-mix(in srgb, var(--pink-fill) 12%, var(--paper-solid)); color: var(--pink); }
 .meal-body { min-width: 0; display: grid; gap: 2px; }
 .meal-name { font: 500 18px/1.3 var(--serif); overflow-wrap: anywhere; }
+.meal-hours { display: flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--ink-2); overflow-wrap: anywhere; }
+.meal-hours .icon { flex: none; width: 14px; height: 14px; }
 .meal-meta { display: flex; align-items: center; gap: 4px 12px; flex-wrap: wrap; font-size: 12.5px; color: var(--ink-2); }
 .meal-meta .food-map { min-height: 32px; font-size: 13px; }
 .meal-new { gap: 8px; }
@@ -816,6 +818,9 @@ button.day-sleep:hover { border-color: color-mix(in srgb, var(--teal) 50%, trans
 }
 .food-cell .badge { justify-self: start; }
 .food-none { color: var(--ink-2); }
+.food-hours { overflow-wrap: anywhere; }
+.food-hours > span { display: block; }
+.food-meals { font-size: 12.5px; color: var(--teal); margin-top: 2px; }
 .food-note { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .food-map { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; font-size: 14px; color: var(--pink); text-decoration: none; justify-self: start; }
 .food-map:hover { text-decoration: underline; }
@@ -872,7 +877,9 @@ span.food-status { padding-right: 12px; background-image: none; }
   .food-table td:first-child { padding-left: 20px; }
   .food-table td { display: table-cell; padding: 14px 12px; vertical-align: top; border-bottom: 1px solid var(--line); }
   .food-row:last-child td { border-bottom: 0; }
-  .food-place { width: 40%; }
+  .food-place { width: 34%; }
+  .food-cell.food-hours { white-space: normal; min-width: 130px; max-width: 190px; font-size: 13.5px; }
+  .food-title, .food-place .idea-title { overflow-wrap: normal; word-break: normal; hyphens: auto; }
   .food-place > * + * { margin-top: 4px; }
   .food-cell::before { content: none; }
   .food-cell { white-space: nowrap; }

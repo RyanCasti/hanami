@@ -32,6 +32,7 @@ const foodSheet = (ctx, idea = null) => {
       const link = h('input', { class: 'input', type: 'url', inputMode: 'url', value: idea?.url || '', placeholder: 'https://www.instagram.com/p/…', autocomplete: 'off' });
       const note = h('textarea', { class: 'input', maxLength: 600, placeholder: 'What to order, opening hours, how bookings work' });
       note.value = idea?.note || '';
+      const hours = h('input', { class: 'input', value: idea?.hours || '', maxLength: 160, placeholder: '11:30–14:00, 17:30–21:00; closed Wed', autocomplete: 'off' });
       const city = choiceChips({ label: 'City', value: idea?.city ?? null, allowNone: true, options: trip.cities.map((c) => ({ value: c.id, label: c.name })) });
       const meals = toggleChips({ label: 'Good for', values: mealsOf(idea), options: MEALS.map((m) => ({ value: m, label: MEAL_LABELS[m] })) });
       const booking = choiceChips({ label: 'Booking', value: idea?.booking ?? '', options: BOOKING_INFO });
@@ -55,6 +56,7 @@ const foodSheet = (ctx, idea = null) => {
           note: note.value.trim(),
           city: city.value,
           meals: meals.value,
+          hours: hours.value.trim(),
           booking: booking.value || null,
           bookOn: whenField.hidden ? null : bookOn.value || null,
         };
@@ -72,6 +74,7 @@ const foodSheet = (ctx, idea = null) => {
         field('Google Maps link', maps, 'In Google Maps: Share, then Copy link. Leave empty to search by name.'),
         field('Other link', link, 'Instagram, Tabelog, the restaurant site'),
         h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'City'), city),
+        field('Opening hours', hours, 'As you would write it, with closed days'),
         h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Good for'), meals, h('span', { class: 'field-hint' }, 'Pick any that fit')),
         h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Booking'), booking),
         whenField,
@@ -118,7 +121,9 @@ const foodRow = (ctx, idea, today) => {
       h('div', { class: 'food-links' }, map, linkChip(idea.url)),
       planned.length > 0 && h('p', { class: 'idea-pinned' }, `Planned for ${planned.join(' and ')}`)),
     h('td', { class: 'food-cell', dataset: { label: 'City' } }, cityOf(trip, idea.city)?.name || h('span', { class: 'food-none' }, 'Anywhere')),
-    h('td', { class: 'food-cell', dataset: { label: 'Good for' } }, mealsText(idea) || h('span', { class: 'food-none' }, 'Any time')),
+    h('td', { class: 'food-cell food-hours', dataset: { label: 'Hours' } },
+      idea.hours?.trim() ? h('span', {}, idea.hours.trim()) : h('span', { class: 'food-none' }, 'Not added'),
+      mealsText(idea) && h('span', { class: 'food-meals' }, `Good for ${mealsText(idea).toLowerCase()}`)),
     h('td', { class: 'food-cell', dataset: { label: 'Booking' } }, bookingCell(ctx, idea)),
     h('td', { class: 'food-cell', dataset: { label: 'When to book' } },
       when.tone === 'none' ? h('span', { class: 'food-none' }, when.text || 'Not set') : whenBadge(idea, today)),
@@ -151,7 +156,7 @@ export const render = ({ main: root, rail }, ctx) => {
       shown.length
         ? h('table', { class: 'food-table' },
           h('thead', {}, h('tr', {},
-            ...['Place', 'City', 'Good for', 'Booking', 'When to book'].map((t) => h('th', { scope: 'col' }, t)),
+            ...['Place', 'City', 'Hours', 'Booking', 'When to book'].map((t) => h('th', { scope: 'col' }, t)),
             h('th', { scope: 'col' }, h('span', { class: 'sr-only' }, 'Actions')))),
           h('tbody', {}, shown.map((i) => foodRow(ctx, i, today))))
         : h('div', { class: 'empty' },

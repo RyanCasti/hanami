@@ -103,3 +103,11 @@ test('meals: ideas list meals, plan items name one meal', () => {
   assert.match(out, /ideas\[0\]\.meals/);
   assert.match(out, /plan\[0\]\.meal/);
 });
+
+test('hours: free text or null', () => {
+  const t = good();
+  t.ideas[0].hours = '11:00–15:00; closed Sun';
+  assert.deepEqual(validateTrip(t), []);
+  t.ideas[0].hours = ['11:00'];
+  assert.match(validateTrip(t).join('\n'), /ideas\[0\]\.hours/);
+});

@@ -56,7 +56,7 @@ const mealSheet = (ctx, day, meal, label) => {
         if (!name.value.trim()) return (error.textContent = 'Write the name of the place first.');
         if (maps.value.trim() && !safeUrl(maps.value)) return (error.textContent = 'Maps links need to start with https://');
         if (done) return;
-        const idea = { id: ideaId, kind: 'food', title: name.value.trim(), url: null, maps: safeUrl(maps.value), note: '', city: day.city || null, booking: null, bookOn: null, meals: [meal] };
+        const idea = { id: ideaId, kind: 'food', title: name.value.trim(), url: null, maps: safeUrl(maps.value), note: '', hours: '', city: day.city || null, booking: null, bookOn: null, meals: [meal] };
         await ctx.commit({ type: 'addIdea', idea });
         plan(idea);
       };
@@ -82,6 +82,7 @@ const foodCard = (ctx, day, { plan, idea }, today) => {
     h('span', { class: 'meal-tile', 'aria-hidden': 'true' }, icon('bowl', 18)),
     h('div', { class: 'meal-body' },
       h('p', { class: 'meal-name' }, place.title || plan.text || 'Food'),
+      idea?.hours?.trim() && h('p', { class: 'meal-hours' }, icon('clock', 14), idea.hours.trim()),
       h('div', { class: 'meal-meta' },
         plan.time && h('span', {}, plan.time),
         idea && whenBadge(idea, today),
