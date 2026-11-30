@@ -4,7 +4,7 @@ import { normalize } from '../js/model.js';
 import { TODO_GROUPS } from '../js/model.js';
 import {
   titleWords, datesLine, dayGroups, daySubtitle, ideaFilters,
-  foodMapUrl, bookWhen, foodOrder, foodSummary, dayMeals, mealChoices, mealsText,
+  foodMapUrl, bookWhen, foodOrder, foodSummary, bookingQueue, reorder, dayMeals, mealChoices, mealsText,
   TODO_LABELS, todoSummary, stayGroupLabel, stayIndex, stayMapUrl, notesFor,
 } from '../js/journal.js';
 
@@ -247,4 +247,28 @@ test('notesFor puts tab "food" notes on Food and every other note on Stays', () 
   assert.deepEqual(notesFor(t, 'stays').map((n) => n.id), ['n1', 'n3']);
   const onlyFood = normalize({ notes: [{ id: 'n2', title: 'Booking trick', tab: 'food' }] });
   assert.equal(stayIndex(onlyFood).some((s) => s.id === 'notes'), false);
+});
+
+test('bookingQueue: places to book, ranked ones in order, then the rest by booking date', () => {
+  const list = [
+    { id: 'a', booking: 'to-book', bookRank: 2 },
+    { id: 'b', booking: 'to-book', bookOn: '2031-01-09' },
+    { id: 'c', booking: 'booked', bookRank: 1 },
+    { id: 'd', booking: 'to-book', bookRank: 1 },
+    { id: 'e', booking: 'to-book', bookOn: '2031-01-02', bookRank: 0 },
+    { id: 'f', booking: 'walk-in' },
+  ];
+  const q = bookingQueue(list);
+  assert.deepEqual(q.ranked.map((x) => x.id), ['d', 'a']);
+  assert.deepEqual(q.unranked.map((x) => x.id), ['e', 'b']);
+});
+
+test('reorder moves one place up, down, to the end or out, and stays inside the list', () => {
+  const ids = ['a', 'b', 'c'];
+  assert.deepEqual(reorder(ids, 'b', 'up'), ['b', 'a', 'c']);
+  assert.deepEqual(reorder(ids, 'b', 'down'), ['a', 'c', 'b']);
+  assert.deepEqual(reorder(ids, 'a', 'up'), ['a', 'b', 'c']);
+  assert.deepEqual(reorder(ids, 'c', 'down'), ['a', 'b', 'c']);
+  assert.deepEqual(reorder(ids, 'b', 'remove'), ['a', 'c']);
+  assert.deepEqual(reorder(ids, 'z', 'add'), ['a', 'b', 'c', 'z']);
 });

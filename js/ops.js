@@ -1,7 +1,7 @@
 import { todayIso, formatDay } from './dates.js';
 import { GROUPS, STATUSES, personName } from './model.js';
 
-const IDEA_FIELDS = ['title', 'url', 'note', 'city', 'kind', 'maps', 'booking', 'bookOn', 'meals', 'hours'];
+const IDEA_FIELDS = ['title', 'url', 'note', 'city', 'kind', 'maps', 'booking', 'bookOn', 'meals', 'hours', 'bookPlan'];
 const BOOKING_WORDS = { 'walk-in': 'no booking needed', 'to-book': 'to book', booked: 'booked' };
 const STAY_FIELDS = ['group', 'name', 'area', 'why', 'url'];
 const STATUS_VERBS = {
@@ -33,6 +33,23 @@ const handlers = {
     if (!idea) return null;
     t.ideas = t.ideas.filter((i) => i.id !== id);
     return `removed idea "${idea.title || 'link'}"`;
+  },
+  // The "To book" order: ids gets ranks 1, 2, 3… and every other food place loses its rank.
+  setBookOrder(t, { ids, moved }) {
+    if (!Array.isArray(ids)) return null;
+    const order = ids.filter((id, i) => ids.indexOf(id) === i && t.ideas.some((x) => x.id === id && x.kind === 'food'));
+    let changed = false;
+    for (const idea of t.ideas.filter((x) => x.kind === 'food')) {
+      const rank = order.indexOf(idea.id) + 1 || null;
+      if ((idea.bookRank ?? null) === rank) continue;
+      changed = true;
+      if (rank) idea.bookRank = rank;
+      else delete idea.bookRank;
+    }
+    if (!changed) return null;
+    const m = t.ideas.find((x) => x.id === moved);
+    if (!m) return 'reordered the booking list';
+    return m.bookRank ? `put "${m.title || 'a place'}" at #${m.bookRank} to book` : `took "${m.title || 'a place'}" out of the booking order`;
   },
   setHeart(t, { id, on }, by) {
     const idea = t.ideas.find((i) => i.id === id);

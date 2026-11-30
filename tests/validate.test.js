@@ -111,3 +111,13 @@ test('hours: free text or null', () => {
   t.ideas[0].hours = ['11:00'];
   assert.match(validateTrip(t).join('\n'), /ideas\[0\]\.hours/);
 });
+
+test('the To book list: bookRank a whole number from 1, bookPlan text', () => {
+  const t = good();
+  Object.assign(t.ideas[0], { bookRank: 1, bookPlan: 'Opens 1 Dec at 4pm' });
+  assert.deepEqual(validateTrip(t), []);
+  Object.assign(t.ideas[0], { bookRank: 0, bookPlan: 3 });
+  const out = validateTrip(t).join('\n');
+  assert.match(out, /ideas\[0\]\.bookRank/);
+  assert.match(out, /ideas\[0\]\.bookPlan/);
+});

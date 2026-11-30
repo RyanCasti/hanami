@@ -59,6 +59,8 @@ export const validateTrip = (raw) => {
     need(x?.meals === undefined || (Array.isArray(x.meals) && x.meals.every((m) => MEALS.includes(m))), `ideas[${i}].meals must be a list from ${MEALS.join(', ')}`);
     need(x?.hours === undefined || x?.hours === null || typeof x.hours === 'string', `ideas[${i}].hours must be text or null`);
     need(x?.bookOn === null || x?.bookOn === undefined || DATE_RE.test(x.bookOn), `ideas[${i}].bookOn must be YYYY-MM-DD or null`);
+    need(x?.bookRank === null || x?.bookRank === undefined || (Number.isInteger(x.bookRank) && x.bookRank > 0), `ideas[${i}].bookRank must be a whole number from 1, or null`);
+    need(x?.bookPlan === undefined || x?.bookPlan === null || typeof x.bookPlan === 'string', `ideas[${i}].bookPlan must be text or null`);
     arr(x?.hearts).forEach((h, j) => person(h, `ideas[${i}].hearts[${j}]`, false));
   });
   arr(raw.todos).forEach((x, i) => {

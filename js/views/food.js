@@ -7,7 +7,7 @@ import { cityOf, MEALS } from '../model.js';
 import { safeUrl, hostLabel, newId } from '../safe.js';
 import { linkChip } from './days.js';
 import { pinSheet, heartButton, plannedFor, cityRail } from './ideas.js';
-import { isFood, bookWhen, foodOrder, foodSummary, mealsOf, mealsText, MEAL_LABELS, notesFor } from '../journal.js';
+import { isFood, bookWhen, foodOrder, foodSummary, bookingQueue, reorder, mealsOf, mealsText, MEAL_LABELS, notesFor } from '../journal.js';
 import { noteCard } from './stays.js';
 import { whenBadge, mapLink } from './meals.js';
 
@@ -39,8 +39,11 @@ const foodSheet = (ctx, idea = null) => {
       const booking = choiceChips({ label: 'Booking', value: idea?.booking ?? '', options: BOOKING_INFO });
       const bookOn = h('input', { class: 'input', type: 'date', value: idea?.bookOn || '' });
       const whenField = field('When to book', bookOn, 'The day to book: when bookings open, or your own deadline');
-      // A date only matters while the place still needs booking.
-      const syncWhen = () => { whenField.hidden = ['booked', 'walk-in'].includes(booking.value); };
+      const plan = h('textarea', { class: 'input', maxLength: 600, placeholder: 'Opens Tue 1 Dec, 4:00pm Sydney on omakase.in. Lunch or dinner, main counter' });
+      plan.value = idea?.bookPlan || '';
+      const planField = field('How to book', plan, 'The details for the To book list: when seats open, where, which seating you want');
+      // A date and a plan only matter while the place still needs booking.
+      const syncWhen = () => { whenField.hidden = planField.hidden = ['booked', 'walk-in'].includes(booking.value); };
       booking.addEventListener('click', syncWhen);
       syncWhen();
       const error = h('p', { class: 'lock-error', role: 'alert' });
@@ -60,6 +63,7 @@ const foodSheet = (ctx, idea = null) => {
           hours: hours.value.trim(),
           booking: booking.value || null,
           bookOn: whenField.hidden ? null : bookOn.value || null,
+          bookPlan: plan.value.trim(),
         };
         if (done) return;
         done = true;
@@ -79,6 +83,7 @@ const foodSheet = (ctx, idea = null) => {
         h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Good for'), meals, h('span', { class: 'field-hint' }, 'Pick any that fit')),
         h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Booking'), booking),
         whenField,
+        planField,
         field('Note', note),
         error,
         h('div', { class: 'sheet-actions' },
@@ -135,6 +140,41 @@ const foodRow = (ctx, idea, today) => {
   );
 };
 
+// One place in the To book list: its rank, when to book, the detailed plan, and buttons to change the order.
+const queueItem = (ctx, idea, n, ids, today) => {
+  const move = (dir) => ctx.commit({ type: 'setBookOrder', ids: reorder(ids, idea.id, dir), moved: idea.id });
+  const when = bookWhen(idea, today);
+  const btn = (name, label, dir, disabled = false) => h('button', { type: 'button', class: 'icon-btn small', 'aria-label': label, disabled, on: { click: () => move(dir) } }, icon(name, 18));
+  const plan = idea.bookPlan?.trim();
+  return h('li', { class: `book-item${n ? '' : ' unranked'}` },
+    h('span', { class: 'book-rank', 'aria-label': n ? `Choice ${n}` : 'Not ranked' }, n ? String(n) : '–'),
+    h('div', { class: 'book-body' },
+      h('div', { class: 'book-head' },
+        h('h4', { class: 'book-title' }, idea.title || 'Untitled'),
+        when.tone === 'none' ? null : whenBadge(idea, today)),
+      plan ? h('p', { class: 'book-plan' }, plan) : h('p', { class: 'book-plan food-none' }, 'No booking details yet. Edit the place to add when and how to book.'),
+      h('div', { class: 'food-links' }, linkChip(idea.url), mapLink(ctx.trip, idea))),
+    !ctx.readOnly && h('div', { class: 'book-moves' },
+      n
+        ? [btn('up', `Move ${idea.title} up`, 'up', n === 1), btn('down', `Move ${idea.title} down`, 'down', n === ids.length),
+          btn('close', `Take ${idea.title} out of the order`, 'remove')]
+        : h('button', { type: 'button', class: 'book-add', on: { click: () => move('add') } }, icon('plus', 16), 'Rank'),
+      h('button', { type: 'button', class: 'icon-btn small', 'aria-label': `Edit ${idea.title}`, on: { click: () => foodSheet(ctx, idea) } }, icon('edit', 18))));
+};
+
+const bookingSection = (ctx, pool, today) => {
+  const { ranked, unranked } = bookingQueue(pool);
+  if (!ranked.length && !unranked.length) return null;
+  const ids = ranked.map((i) => i.id);
+  return h('section', { class: 'book-queue', 'aria-label': 'To book' },
+    h('div', { class: 'section-head' },
+      h('h3', { class: 'section-title small' }, 'To book'),
+      h('p', { class: 'section-sub' }, ranked.length ? 'In order of preference' : 'Tap Rank to set your order')),
+    ranked.length > 0 && h('ol', { class: 'book-list' }, ranked.map((i, k) => queueItem(ctx, i, k + 1, ids, today))),
+    unranked.length > 0 && h('p', { class: 'book-sub' }, ranked.length ? 'Not ranked yet' : 'Still to book'),
+    unranked.length > 0 && h('ul', { class: 'book-list' }, unranked.map((i) => queueItem(ctx, i, 0, ids, today))));
+};
+
 export const render = ({ main: root, rail }, ctx) => {
   const { trip } = ctx;
   const pool = trip.ideas.filter(isFood);
@@ -154,6 +194,8 @@ export const render = ({ main: root, rail }, ctx) => {
         h('h2', { class: 'section-title' }, 'Food'),
         h('p', { class: 'section-sub' }, foodSummary(pool))),
       notesFor(trip, 'food').length > 0 && h('div', { class: 'notes food-notes' }, notesFor(trip, 'food').map(noteCard)),
+      bookingSection(ctx, pool, today),
+      h('h3', { class: 'section-title small food-all' }, 'All places'),
       !ctx.readOnly && h('button', { type: 'button', class: 'add-wide', on: { click: () => foodSheet(ctx) } }, icon('plus'), 'Add a place to eat'),
       shown.length
         ? h('table', { class: 'food-table' },

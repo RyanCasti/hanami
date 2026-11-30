@@ -134,6 +134,28 @@ export const foodOrder = (list) => list
     || b.i - a.i)
   .map((x) => x.idea);
 
+// The "To book" list: places still to book. Ranked ones first in your order (bookRank 1, 2, 3…),
+// then the unranked ones by booking date. Ranks are only an order: gaps and ties are fine.
+const rankOf = (idea) => (Number.isInteger(idea.bookRank) && idea.bookRank > 0 ? idea.bookRank : null);
+export const bookingQueue = (list) => {
+  const todo = list.filter((i) => bookingOf(i) === 'to-book');
+  return {
+    ranked: todo.filter((i) => rankOf(i) !== null).sort((a, b) => rankOf(a) - rankOf(b)),
+    unranked: foodOrder(todo.filter((i) => rankOf(i) === null)),
+  };
+};
+
+// The ranked ids after moving one place: up or down a step, to the end ('add'), or out of the order ('remove').
+export const reorder = (ids, id, move) => {
+  const out = ids.filter((x) => x !== id);
+  const at = ids.indexOf(id);
+  if (move === 'remove') return out;
+  if (move === 'add' || at === -1) return [...out, id];
+  const to = Math.max(0, Math.min(out.length, at + (move === 'up' ? -1 : 1)));
+  out.splice(to, 0, id);
+  return out;
+};
+
 export const foodSummary = (list) => {
   const n = (b) => list.filter((i) => bookingOf(i) === b).length;
   return [
