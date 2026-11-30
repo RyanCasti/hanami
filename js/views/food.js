@@ -2,12 +2,12 @@
 import { h, add, clear } from '../dom.js';
 import { icon } from '../icons.js';
 import { openSheet, field, choiceChips, toggleChips, confirmSheet } from '../sheet.js';
-import { todayIso } from '../dates.js';
+import { todayIso, formatDay } from '../dates.js';
 import { cityOf, MEALS } from '../model.js';
 import { safeUrl, hostLabel, newId } from '../safe.js';
 import { linkChip } from './days.js';
 import { pinSheet, heartButton, plannedFor, cityRail } from './ideas.js';
-import { isFood, bookWhen, foodOrder, foodSummary, bookingQueue, reorder, mealsOf, mealsText, MEAL_LABELS, notesFor } from '../journal.js';
+import { isFood, bookWhen, foodOrder, foodSummary, bookingQueue, reorder, targetsOf, mealsOf, mealsText, MEAL_LABELS, notesFor } from '../journal.js';
 import { noteCard } from './stays.js';
 import { whenBadge, mapLink } from './meals.js';
 
@@ -41,9 +41,29 @@ const foodSheet = (ctx, idea = null) => {
       const whenField = field('When to book', bookOn, 'The day to book: when bookings open, or your own deadline');
       const plan = h('textarea', { class: 'input', maxLength: 600, placeholder: 'Opens Tue 1 Dec, 4:00pm Sydney on omakase.in. Lunch or dinner, main counter' });
       plan.value = idea?.bookPlan || '';
+      // Target dates: one row each, first choice first.
+      const targetRows = h('div', { class: 'target-rows' });
+      const targetRow = (t = {}) => {
+        const date = h('input', { class: 'input', type: 'date', value: t.date || '', 'aria-label': 'Date' });
+        const meal = h('select', { class: 'input', 'aria-label': 'Meal' },
+          h('option', { value: '' }, 'Any meal'),
+          MEALS.map((m) => h('option', { value: m, selected: t.meal === m }, MEAL_LABELS[m])));
+        const time = h('input', { class: 'input', value: t.time || '', maxLength: 40, placeholder: 'Time (optional)', 'aria-label': 'Time', autocomplete: 'off' });
+        const tnote = h('input', { class: 'input', value: t.note || '', maxLength: 120, placeholder: 'Note (optional)', 'aria-label': 'Note', autocomplete: 'off' });
+        const row = h('div', { class: 'target-row' }, date, meal, time, tnote,
+          h('button', { type: 'button', class: 'icon-btn small', 'aria-label': 'Remove this date', on: { click: () => row.remove() } }, icon('close', 18)));
+        row.read = () => (date.value ? { date: date.value, meal: meal.value || null, time: time.value.trim(), note: tnote.value.trim() } : null);
+        targetRows.append(row);
+      };
+      targetsOf(idea).forEach(targetRow);
+      const targetsField = h('div', { class: 'field' },
+        h('span', { class: 'field-label' }, 'Target dates'),
+        targetRows,
+        h('button', { type: 'button', class: 'book-add', on: { click: () => targetRow() } }, icon('plus', 16), 'Add a date'),
+        h('span', { class: 'field-hint' }, 'First choice first, then fallbacks. Rows without a date are dropped.'));
       const planField = field('How to book', plan, 'The details for the To book list: when seats open, where, which seating you want');
       // A date and a plan only matter while the place still needs booking.
-      const syncWhen = () => { whenField.hidden = planField.hidden = ['booked', 'walk-in'].includes(booking.value); };
+      const syncWhen = () => { whenField.hidden = planField.hidden = targetsField.hidden = ['booked', 'walk-in'].includes(booking.value); };
       booking.addEventListener('click', syncWhen);
       syncWhen();
       const error = h('p', { class: 'lock-error', role: 'alert' });
@@ -64,6 +84,7 @@ const foodSheet = (ctx, idea = null) => {
           booking: booking.value || null,
           bookOn: whenField.hidden ? null : bookOn.value || null,
           bookPlan: plan.value.trim(),
+          targets: [...targetRows.children].map((r) => r.read()).filter(Boolean),
         };
         if (done) return;
         done = true;
@@ -83,6 +104,7 @@ const foodSheet = (ctx, idea = null) => {
         h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Good for'), meals, h('span', { class: 'field-hint' }, 'Pick any that fit')),
         h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Booking'), booking),
         whenField,
+        targetsField,
         planField,
         field('Note', note),
         error,
@@ -146,12 +168,21 @@ const queueItem = (ctx, idea, n, ids, today) => {
   const when = bookWhen(idea, today);
   const btn = (name, label, dir, disabled = false) => h('button', { type: 'button', class: 'icon-btn small', 'aria-label': label, disabled, on: { click: () => move(dir) } }, icon(name, 18));
   const plan = idea.bookPlan?.trim();
+  const targets = targetsOf(idea);
   return h('li', { class: `book-item${n ? '' : ' unranked'}` },
     h('span', { class: 'book-rank', 'aria-label': n ? `Choice ${n}` : 'Not ranked' }, n ? String(n) : '–'),
     h('div', { class: 'book-body' },
       h('div', { class: 'book-head' },
         h('h4', { class: 'book-title' }, idea.title || 'Untitled'),
         when.tone === 'none' ? null : whenBadge(idea, today)),
+      targets.length > 0 && h('div', { class: 'book-targets' },
+        h('span', { class: 'book-label' }, 'Target dates'),
+        h('ol', {}, targets.map((t, k) => h('li', { class: k ? 'fallback' : 'first' },
+          h('span', { class: 'target-tag' }, k ? 'Fallback' : 'Target'),
+          h('strong', {}, formatDay(t.date)),
+          t.meal && h('span', {}, MEAL_LABELS[t.meal]),
+          t.time && h('span', {}, t.time),
+          t.note && h('em', {}, t.note))))),
       plan ? h('p', { class: 'book-plan' }, plan) : h('p', { class: 'book-plan food-none' }, 'No booking details yet. Edit the place to add when and how to book.'),
       h('div', { class: 'food-links' }, linkChip(idea.url), mapLink(ctx.trip, idea))),
     !ctx.readOnly && h('div', { class: 'book-moves' },

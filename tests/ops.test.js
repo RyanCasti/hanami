@@ -162,6 +162,8 @@ test('setBookOrder ranks food places 1, 2, 3 and clears the rank of the rest', (
   let t = fixture();
   for (const id of ['f1', 'f2', 'f3']) t = applyOp(t, { type: 'addIdea', idea: { id, title: id.toUpperCase(), kind: 'food', booking: 'to-book', bookPlan: `Plan ${id}` } }, 'p1').trip;
   assert.equal(t.ideas[1].bookPlan, 'Plan f1');
+  t = applyOp(t, { type: 'editIdea', id: 'f1', fields: { targets: [{ date: '2031-03-01', meal: 'lunch', time: '', note: '' }] } }, 'p1').trip;
+  assert.equal(t.ideas[1].targets[0].date, '2031-03-01');
   const r = applyOp(t, { type: 'setBookOrder', ids: ['f3', 'f1', 'i1', 'nope'], moved: 'f3' }, 'p1');
   assert.deepEqual(r.trip.ideas.map((i) => i.bookRank), [undefined, 2, undefined, 1]);
   assert.equal(r.message, 'Ana: put "F3" at #1 to book');

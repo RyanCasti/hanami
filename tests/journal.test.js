@@ -4,7 +4,7 @@ import { normalize } from '../js/model.js';
 import { TODO_GROUPS } from '../js/model.js';
 import {
   titleWords, datesLine, dayGroups, daySubtitle, ideaFilters,
-  foodMapUrl, bookWhen, foodOrder, foodSummary, bookingQueue, reorder, dayMeals, mealChoices, mealsText,
+  foodMapUrl, bookWhen, foodOrder, foodSummary, bookingQueue, reorder, targetsOf, dayMeals, mealChoices, mealsText,
   TODO_LABELS, todoSummary, stayGroupLabel, stayIndex, stayMapUrl, notesFor,
 } from '../js/journal.js';
 
@@ -271,4 +271,12 @@ test('reorder moves one place up, down, to the end or out, and stays inside the 
   assert.deepEqual(reorder(ids, 'c', 'down'), ['a', 'b', 'c']);
   assert.deepEqual(reorder(ids, 'b', 'remove'), ['a', 'c']);
   assert.deepEqual(reorder(ids, 'z', 'add'), ['a', 'b', 'c', 'z']);
+});
+
+test('targetsOf keeps dated targets in order and tidies the rest', () => {
+  assert.deepEqual(targetsOf({}), []);
+  assert.deepEqual(targetsOf({ targets: [{ date: '2031-01-05', meal: 'dinner', time: ' 18:00 ' }, { date: 'soon' }, null, { date: '2031-01-06', meal: 'brunch', note: 'fallback' }] }), [
+    { date: '2031-01-05', meal: 'dinner', time: '18:00', note: '' },
+    { date: '2031-01-06', meal: null, time: '', note: 'fallback' },
+  ]);
 });

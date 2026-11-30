@@ -61,6 +61,14 @@ export const validateTrip = (raw) => {
     need(x?.bookOn === null || x?.bookOn === undefined || DATE_RE.test(x.bookOn), `ideas[${i}].bookOn must be YYYY-MM-DD or null`);
     need(x?.bookRank === null || x?.bookRank === undefined || (Number.isInteger(x.bookRank) && x.bookRank > 0), `ideas[${i}].bookRank must be a whole number from 1, or null`);
     need(x?.bookPlan === undefined || x?.bookPlan === null || typeof x.bookPlan === 'string', `ideas[${i}].bookPlan must be text or null`);
+    need(x?.targets === undefined || Array.isArray(x.targets), `ideas[${i}].targets must be a list`);
+    arr(x?.targets).forEach((t, j) => {
+      const w = `ideas[${i}].targets[${j}]`;
+      if (!isObj(t)) return out.push(`${w} must be an object`);
+      need(DATE_RE.test(t.date ?? ''), `${w}.date must be YYYY-MM-DD`);
+      need(t.meal === null || t.meal === undefined || MEALS.includes(t.meal), `${w}.meal must be one of ${MEALS.join(', ')} or null`);
+      for (const k of ['time', 'note']) need(t[k] === null || t[k] === undefined || typeof t[k] === 'string', `${w}.${k} must be text or null`);
+    });
     arr(x?.hearts).forEach((h, j) => person(h, `ideas[${i}].hearts[${j}]`, false));
   });
   arr(raw.todos).forEach((x, i) => {

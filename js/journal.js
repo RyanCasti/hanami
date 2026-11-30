@@ -156,6 +156,16 @@ export const reorder = (ids, id, move) => {
   return out;
 };
 
+// The dates to aim for when booking, first choice first: [{date, meal, time, note}]. Bad entries are skipped.
+export const targetsOf = (idea) => (Array.isArray(idea?.targets) ? idea.targets : [])
+  .filter((t) => t && typeof t.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(t.date))
+  .map((t) => ({
+    date: t.date,
+    meal: MEALS.includes(t.meal) ? t.meal : null,
+    time: typeof t.time === 'string' ? t.time.trim() : '',
+    note: typeof t.note === 'string' ? t.note.trim() : '',
+  }));
+
 export const foodSummary = (list) => {
   const n = (b) => list.filter((i) => bookingOf(i) === b).length;
   return [

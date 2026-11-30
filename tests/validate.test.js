@@ -121,3 +121,15 @@ test('the To book list: bookRank a whole number from 1, bookPlan text', () => {
   assert.match(out, /ideas\[0\]\.bookRank/);
   assert.match(out, /ideas\[0\]\.bookPlan/);
 });
+
+test('targets: a list of dates to book, each with an optional meal, time and note', () => {
+  const t = good();
+  t.ideas[0].targets = [{ date: '2031-01-05', meal: 'dinner', time: '18:00', note: '' }, { date: '2031-01-06', meal: null }];
+  assert.deepEqual(validateTrip(t), []);
+  t.ideas[0].targets = [{ date: 'Mon', meal: 'brunch', time: 18 }, 'x'];
+  const out = validateTrip(t).join('\n');
+  assert.match(out, /targets\[0\]\.date/);
+  assert.match(out, /targets\[0\]\.meal/);
+  assert.match(out, /targets\[0\]\.time/);
+  assert.match(out, /targets\[1\] must be an object/);
+});
