@@ -5,7 +5,7 @@ import { TODO_GROUPS } from '../js/model.js';
 import {
   titleWords, datesLine, dayGroups, daySubtitle, ideaFilters,
   foodMapUrl, bookWhen, foodOrder, foodSummary, dayMeals, mealChoices, mealsText,
-  TODO_LABELS, todoSummary, stayGroupLabel, stayIndex, stayMapUrl,
+  TODO_LABELS, todoSummary, stayGroupLabel, stayIndex, stayMapUrl, notesFor,
 } from '../js/journal.js';
 
 // Invented trip: this repo is public, so never use the real one here.
@@ -239,4 +239,12 @@ test('mealChoices: this city for that meal first, then the rest of the city, the
 test('mealsText lists meals in day order and ignores junk', () => {
   assert.equal(mealsText({ meals: ['dinner', 'breakfast', 'brunch'] }), 'Breakfast, Dinner');
   assert.equal(mealsText({}), '');
+});
+
+test('notesFor puts tab "food" notes on Food and every other note on Stays', () => {
+  const t = normalize({ notes: [{ id: 'n1', title: 'Weather' }, { id: 'n2', title: 'Booking trick', tab: 'food' }, { id: 'n3', title: 'Odd', tab: 'nowhere' }] });
+  assert.deepEqual(notesFor(t, 'food').map((n) => n.id), ['n2']);
+  assert.deepEqual(notesFor(t, 'stays').map((n) => n.id), ['n1', 'n3']);
+  const onlyFood = normalize({ notes: [{ id: 'n2', title: 'Booking trick', tab: 'food' }] });
+  assert.equal(stayIndex(onlyFood).some((s) => s.id === 'notes'), false);
 });

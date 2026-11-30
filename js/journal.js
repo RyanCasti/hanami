@@ -86,10 +86,13 @@ const stayNote = (trip, group) => {
 // Same group filter as the Stays view, so every rail link has a section to land on.
 export const stayGroupsShown = (trip) => GROUPS.filter((g) => trip.days.some((d) => d.sleep === g) || trip.stays.some((s) => s.group === g));
 
+// "Good to know" cards for one tab: a note with tab "food" shows at the top of Food; any other note shows under Stays.
+export const notesFor = (trip, tab) => trip.notes.filter((n) => (n.tab === 'food' ? 'food' : 'stays') === tab);
+
 export const stayIndex = (trip) => [
   trip.flights.length > 0 && { id: 'flights', label: 'Flights', note: `${trip.flights.length} flight${trip.flights.length === 1 ? '' : 's'}` },
   ...stayGroupsShown(trip).map((g) => ({ id: g, label: stayGroupLabel(trip, g), note: stayNote(trip, g) })),
-  trip.notes.length > 0 && { id: 'notes', label: 'Good to know', note: '' },
+  notesFor(trip, 'stays').length > 0 && { id: 'notes', label: 'Good to know', note: '' },
 ].filter(Boolean);
 
 /* ---------- food ---------- */

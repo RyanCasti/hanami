@@ -7,7 +7,8 @@ import { cityOf, MEALS } from '../model.js';
 import { safeUrl, hostLabel, newId } from '../safe.js';
 import { linkChip } from './days.js';
 import { pinSheet, heartButton, plannedFor, cityRail } from './ideas.js';
-import { isFood, bookWhen, foodOrder, foodSummary, mealsOf, mealsText, MEAL_LABELS } from '../journal.js';
+import { isFood, bookWhen, foodOrder, foodSummary, mealsOf, mealsText, MEAL_LABELS, notesFor } from '../journal.js';
+import { noteCard } from './stays.js';
 import { whenBadge, mapLink } from './meals.js';
 
 // The order the booking choice offers. '' stands for "not sure" (stored as null).
@@ -152,6 +153,7 @@ export const render = ({ main: root, rail }, ctx) => {
       h('div', { class: 'section-head' },
         h('h2', { class: 'section-title' }, 'Food'),
         h('p', { class: 'section-sub' }, foodSummary(pool))),
+      notesFor(trip, 'food').length > 0 && h('div', { class: 'notes food-notes' }, notesFor(trip, 'food').map(noteCard)),
       !ctx.readOnly && h('button', { type: 'button', class: 'add-wide', on: { click: () => foodSheet(ctx) } }, icon('plus'), 'Add a place to eat'),
       shown.length
         ? h('table', { class: 'food-table' },

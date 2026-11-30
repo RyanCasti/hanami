@@ -172,7 +172,7 @@ const groupSection = (ctx, group) => {
     !booked.length && !ctx.readOnly && h('button', { type: 'button', class: 'slot-add group-add', on: { click: () => addStaySheet(ctx, group) } }, icon('plus'), 'Add a hotel'));
 };
 
-const noteCard = (note) =>
+export const noteCard = (note) =>
   h('article', { class: 'note' },
     h('div', { class: 'note-head' }, icon(NOTE_ICON[note.icon] || 'sparkle'), h('h3', { class: 'note-title' }, note.title)),
     note.text && h('p', { class: 'note-text' }, note.text),
@@ -195,8 +195,8 @@ export const render = ({ main: root, rail }, ctx) => {
       h('p', { class: 'section-sub' }, trip.trip.nights ? `${trip.trip.nights} nights` : '')),
     trip.flights.length > 0 && h('section', { class: 'stay-group flights-group', id: 'stay-flights', 'aria-label': 'Flights' }, h('div', { class: 'flights' }, trip.flights.map((f) => flightCard(ctx, f)))),
     ...stayGroupsShown(trip).map((g) => groupSection(ctx, g)),
-    trip.notes.length > 0 && h('section', { class: 'stay-group', id: 'stay-notes' },
+    notesFor(trip, 'stays').length > 0 && h('section', { class: 'stay-group', id: 'stay-notes' },
       h('div', { class: 'section-head' }, h('h2', { class: 'section-title small' }, 'Good to know')),
-      h('div', { class: 'notes' }, trip.notes.map(noteCard))),
+      h('div', { class: 'notes' }, notesFor(trip, 'stays').map(noteCard))),
   );
 };
