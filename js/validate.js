@@ -61,6 +61,9 @@ export const validateTrip = (raw) => {
     need(x?.bookOn === null || x?.bookOn === undefined || DATE_RE.test(x.bookOn), `ideas[${i}].bookOn must be YYYY-MM-DD or null`);
     need(x?.bookRank === null || x?.bookRank === undefined || (Number.isInteger(x.bookRank) && x.bookRank > 0), `ideas[${i}].bookRank must be a whole number from 1, or null`);
     need(x?.bookPlan === undefined || x?.bookPlan === null || typeof x.bookPlan === 'string', `ideas[${i}].bookPlan must be text or null`);
+    need(x?.summary === undefined || x?.summary === null || typeof x.summary === 'string', `ideas[${i}].summary must be text or null`);
+    need(x?.details === undefined || (Array.isArray(x.details) && x.details.every((d) => isObj(d) && typeof d.label === 'string')), `ideas[${i}].details must be a list of {label, value}`);
+    arr(x?.details).forEach((d, j) => need(d?.type !== 'link' || String(d.value ?? '').startsWith('https://'), `ideas[${i}].details[${j}] is a link, so its value must start with https://`));
     need(x?.targets === undefined || Array.isArray(x.targets), `ideas[${i}].targets must be a list`);
     arr(x?.targets).forEach((t, j) => {
       const w = `ideas[${i}].targets[${j}]`;

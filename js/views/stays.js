@@ -51,6 +51,7 @@ const flightCard = (ctx, f) =>
 
 const detailValue = (ctx, d) => {
   const value = String(d.value ?? '');
+  if (d.type === 'link') return linkChip(safeUrl(value)) || h('span', {}, value);
   if (d.type === 'email' && EMAIL.test(value)) return h('a', { href: `mailto:${value}` }, value);
   if (d.type === 'tel' && PHONE.test(value)) return h('a', { href: `tel:${value.replace(/[^\d+]/g, '')}` }, value);
   return h('span', {}, value);
@@ -79,11 +80,14 @@ const bookedCard = (ctx, stay) =>
       `${formatShort(stay.nights[0])} to ${formatShort(addDays(stay.nights[stay.nights.length - 1], 1))}, ${stay.nights.length} night${stay.nights.length === 1 ? '' : 's'}`),
     stay.why && h('p', { class: 'stay-why' }, stay.why),
     stayLinks(ctx, stay),
-    Array.isArray(stay.details) && stay.details.length > 0 && h('dl', { class: 'details' },
-      ...stay.details.map((d) =>
-        h('div', { class: 'detail' },
-          h('dt', {}, d.label),
-          h('dd', {}, detailValue(ctx, d), d.copy && copyButton(ctx, d.label, String(d.value)))))));
+    detailsList(ctx, stay.details));
+
+// Booking details as label and value rows (stays and booked food): copy buttons, email, phone and link values.
+export const detailsList = (ctx, details) => Array.isArray(details) && details.length > 0 && h('dl', { class: 'details' },
+  ...details.filter((d) => d && d.label).map((d) =>
+    h('div', { class: 'detail' },
+      h('dt', {}, d.label),
+      h('dd', {}, detailValue(ctx, d), d.copy && copyButton(ctx, d.label, String(d.value))))));
 
 const statusSheet = (ctx, stay) => {
   openSheet({

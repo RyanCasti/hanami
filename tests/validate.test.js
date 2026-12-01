@@ -133,3 +133,14 @@ test('targets: a list of dates to book, each with an optional meal, time and not
   assert.match(out, /targets\[0\]\.time/);
   assert.match(out, /targets\[1\] must be an object/);
 });
+
+test('booked food: summary text and details rows like a stay', () => {
+  const t = good();
+  Object.assign(t.ideas[0], { summary: 'Omakase', details: [{ label: 'Reservation ID', value: 'AB12', copy: true }, { label: 'Page', value: 'https://ex.com/r', type: 'link' }] });
+  assert.deepEqual(validateTrip(t), []);
+  Object.assign(t.ideas[0], { summary: 5, details: [{ label: 'Page', value: 'http://ex.com', type: 'link' }, { value: 'x' }] });
+  const out = validateTrip(t).join('\n');
+  assert.match(out, /ideas\[0\]\.summary/);
+  assert.match(out, /ideas\[0\]\.details must be/);
+  assert.match(out, /details\[0\] is a link/);
+});

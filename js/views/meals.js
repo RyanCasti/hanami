@@ -6,6 +6,7 @@ import { formatDay, todayIso } from '../dates.js';
 import { MEAL_SLOT } from '../model.js';
 import { safeUrl, newId } from '../safe.js';
 import { linkChip } from './days.js';
+import { detailsList } from './stays.js';
 import { dayMeals, mealChoices, foodMapUrl, bookWhen, cityName } from '../journal.js';
 
 const BADGE = { overdue: 'overdue', soon: 'tbc', done: 'booked', todo: '', set: '' };
@@ -82,12 +83,14 @@ const foodCard = (ctx, day, { plan, idea }, today) => {
     h('span', { class: 'meal-tile', 'aria-hidden': 'true' }, icon('bowl', 18)),
     h('div', { class: 'meal-body' },
       h('p', { class: 'meal-name' }, place.title || plan.text || 'Food'),
-      idea?.hours?.trim() && h('p', { class: 'meal-hours' }, icon('clock', 14), idea.hours.trim()),
+      idea?.summary?.trim() && h('p', { class: 'meal-summary' }, idea.summary.trim()),
+      idea?.hours?.trim() && idea.booking !== 'booked' && h('p', { class: 'meal-hours' }, icon('clock', 14), idea.hours.trim()),
       h('div', { class: 'meal-meta' },
         plan.time && h('span', {}, plan.time),
         idea && whenBadge(idea, today),
         mapLink(trip, place, true),
-        idea && idea.url !== plan.url ? linkChip(idea.url) : linkChip(plan.url))),
+        idea && idea.url !== plan.url ? linkChip(idea.url) : linkChip(plan.url)),
+      idea?.booking === 'booked' && detailsList(ctx, idea.details)),
     !ctx.readOnly && h('button', {
       type: 'button',
       class: 'icon-btn small',
