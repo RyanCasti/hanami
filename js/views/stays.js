@@ -4,7 +4,7 @@ import { openSheet, field } from '../sheet.js';
 import { formatDay, formatShort, addDays } from '../dates.js';
 import { safeUrl, newId } from '../safe.js';
 import { linkChip, frame } from './days.js';
-import { stayGroupLabel, stayGroupsShown, stayIndex, stayMapUrl } from '../journal.js';
+import { stayGroupLabel, stayGroupsShown, stayIndex, stayMapUrl, stayTimeline, notesFor } from '../journal.js';
 import { linkKind } from '../safe.js';
 
 const STATUS_LABEL = { option: 'Option', picked: 'Picked', 'ruled-out': 'Ruled out', booked: 'Booked' };
@@ -176,6 +176,25 @@ const groupSection = (ctx, group) => {
     !booked.length && !ctx.readOnly && h('button', { type: 'button', class: 'slot-add group-add', on: { click: () => addStaySheet(ctx, group) } }, icon('plus'), 'Add a hotel'));
 };
 
+// Where we sleep, night by night: one row per hotel run, tap to jump to that city's section.
+const timeline = (ctx) => {
+  const runs = stayTimeline(ctx.trip);
+  return runs.length > 0 && h('section', { class: 'stay-group timeline-group', id: 'stay-timeline', 'aria-label': 'Where we sleep' },
+    h('ol', { class: 'stay-line' }, ...runs.map((r) =>
+      h('li', {},
+        h('button', {
+          type: 'button',
+          class: `tl-row ${r.status}`,
+          on: { click: () => jumpTo(`stay-${r.group}`) },
+        },
+        h('span', { class: 'tl-dot', 'aria-hidden': 'true' }),
+        h('span', { class: 'tl-range' }, r.range),
+        h('span', { class: 'tl-main' },
+          h('span', { class: 'tl-name' }, r.name),
+          h('span', { class: 'tl-sub' }, [r.stayId ? r.place : '', `${r.nights} night${r.nights === 1 ? '' : 's'}`].filter(Boolean).join(' · '))),
+        h('span', { class: `tl-note ${r.status}` }, r.note))))));
+};
+
 export const noteCard = (note) =>
   h('article', { class: 'note' },
     h('div', { class: 'note-head' }, icon(NOTE_ICON[note.icon] || 'sparkle'), h('h3', { class: 'note-title' }, note.title)),
@@ -197,6 +216,7 @@ export const render = ({ main: root, rail }, ctx) => {
     h('div', { class: 'section-head' },
       h('h2', { class: 'section-title' }, 'Stays'),
       h('p', { class: 'section-sub' }, trip.trip.nights ? `${trip.trip.nights} nights` : '')),
+    timeline(ctx),
     trip.flights.length > 0 && h('section', { class: 'stay-group flights-group', id: 'stay-flights', 'aria-label': 'Flights' }, h('div', { class: 'flights' }, trip.flights.map((f) => flightCard(ctx, f)))),
     ...stayGroupsShown(trip).map((g) => groupSection(ctx, g)),
     notesFor(trip, 'stays').length > 0 && h('section', { class: 'stay-group', id: 'stay-notes' },

@@ -75,9 +75,25 @@ export const stayMapUrl = (trip, stay) => {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
 };
 
+const stayForNight = (trip, group, date) => {
+  const inGroup = trip.stays.filter((s) => s.group === group);
+  const listed = (s) => Array.isArray(s.nights) && s.nights.length > 0;
+  const booked = inGroup.filter((s) => s.status === 'booked');
+  const picked = inGroup.filter((s) => s.status === 'picked');
+  return booked.find((s) => listed(s) && s.nights.includes(date))
+    || (booked.filter((s) => !listed(s)).length === 1 && booked.find((s) => !listed(s)))
+    || picked.find((s) => listed(s) && s.nights.includes(date))
+    || (picked.filter((s) => !listed(s)).length === 1 && picked.find((s) => !listed(s)))
+    || null;
+};
+
 const stayNote = (trip, group) => {
   const inGroup = trip.stays.filter((s) => s.group === group);
-  if (inGroup.some((s) => s.status === 'booked')) return 'Booked';
+  if (inGroup.some((s) => s.status === 'booked')) {
+    const nights = trip.days.filter((d) => d.sleep === group);
+    const covered = nights.filter((d) => stayForNight(trip, group, d.date)?.status === 'booked').length;
+    return covered < nights.length ? 'Part booked' : 'Booked';
+  }
   if (inGroup.some((s) => s.status === 'picked')) return 'Picked';
   const options = inGroup.filter((s) => s.status === 'option').length;
   return options ? `${options} option${options === 1 ? '' : 's'}` : 'To find';
@@ -94,6 +110,48 @@ export const stayIndex = (trip) => [
   ...stayGroupsShown(trip).map((g) => ({ id: g, label: stayGroupLabel(trip, g), note: stayNote(trip, g) })),
   notesFor(trip, 'stays').length > 0 && { id: 'notes', label: 'Good to know', note: '' },
 ].filter(Boolean);
+
+// Night-by-night "where we sleep" strip for the top of Stays. Each night takes the booked hotel that lists it in
+// `nights`, else the group's only booked hotel without `nights`, else its picked one; runs of the same hotel merge.
+const nightRange = (from, to) => {
+  const a = formatShort(from).split(' ');
+  const b = formatShort(to).split(' ');
+  return a[1] === b[1] ? `${a[0]}–${b[0]} ${b[1]}` : `${a.join(' ')} – ${b.join(' ')}`;
+};
+const shortStayName = (name) => String(name ?? '').replace(/\s*\([^)]*\)\s*$/, '').trim() || String(name ?? '');
+
+export const stayTimeline = (trip) => {
+  const runs = [];
+  for (const day of trip.days) {
+    if (!day.sleep) continue;
+    const stay = stayForNight(trip, day.sleep, day.date);
+    const key = stay ? stay.id : `group:${day.sleep}`;
+    const last = runs[runs.length - 1];
+    if (last && last.key === key && addDays(last.dates[last.dates.length - 1], 1) === day.date) {
+      last.dates.push(day.date);
+      continue;
+    }
+    runs.push({ key, group: day.sleep, stay, dates: [day.date] });
+  }
+  return runs.map(({ key, group, stay, dates }) => {
+    const from = dates[0];
+    const to = addDays(dates[dates.length - 1], 1);
+    const options = trip.stays.filter((s) => s.group === group && s.status === 'option').length;
+    return {
+      key,
+      group,
+      stayId: stay?.id || null,
+      name: stay ? shortStayName(stay.name) : stayGroupLabel(trip, group),
+      place: stayGroupLabel(trip, group),
+      status: stay ? stay.status : 'open',
+      note: stay ? (stay.status === 'booked' ? 'Booked' : 'Picked') : options ? `Not booked · ${options} option${options === 1 ? '' : 's'}` : 'Not booked',
+      from,
+      to,
+      nights: dates.length,
+      range: nightRange(from, to),
+    };
+  });
+};
 
 /* ---------- food ---------- */
 

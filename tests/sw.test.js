@@ -13,7 +13,7 @@ test('every file the offline cache lists exists, so install never fails', () => 
 });
 
 test('the cache version is bumped for booked food details', () => {
-  assert.match(src, /const CACHE = 'hanami-shell-v13';/);
+  assert.match(src, /const CACHE = 'hanami-shell-v14';/);
 });
 
 test('install fetches fresh copies, not whatever the browser cache holds', () => {

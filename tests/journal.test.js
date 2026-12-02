@@ -5,7 +5,7 @@ import { TODO_GROUPS } from '../js/model.js';
 import {
   titleWords, datesLine, dayGroups, daySubtitle, ideaFilters,
   foodMapUrl, bookWhen, foodOrder, foodSummary, bookingQueue, reorder, targetsOf, dayMeals, mealChoices, mealsText,
-  TODO_LABELS, todoSummary, stayGroupLabel, stayIndex, stayMapUrl, notesFor,
+  TODO_LABELS, todoSummary, stayGroupLabel, stayIndex, stayMapUrl, notesFor, stayTimeline,
 } from '../js/journal.js';
 
 // Invented trip: this repo is public, so never use the real one here.
@@ -279,4 +279,35 @@ test('targetsOf keeps dated targets in order and tidies the rest', () => {
     { date: '2031-01-05', meal: 'dinner', time: '18:00', note: '' },
     { date: '2031-01-06', meal: null, time: '', note: 'fallback' },
   ]);
+});
+
+test('stayTimeline merges nights per hotel and marks unbooked runs', () => {
+  const t = normalize({
+    trip: { start: '2031-05-08', end: '2031-05-13' },
+    cities: [{ id: 'tokyo', name: 'Tokyo' }, { id: 'hakone', name: 'Hakone' }],
+    days: [
+      { date: '2031-05-08', city: 'tokyo', sleep: 'tokyo' },
+      { date: '2031-05-09', city: 'tokyo', sleep: 'tokyo' },
+      { date: '2031-05-10', city: 'tokyo', sleep: 'tokyo' },
+      { date: '2031-05-11', city: 'hakone', sleep: 'hakone' },
+      { date: '2031-05-12', city: 'tokyo', sleep: 'tokyo-last' },
+      { date: '2031-05-13', city: 'tokyo', sleep: null },
+    ],
+    stays: [
+      { id: 'a', group: 'tokyo', name: 'Grand (spa)', status: 'booked', nights: ['2031-05-09', '2031-05-10'] },
+      { id: 'b', group: 'tokyo', name: 'Other', status: 'option' },
+      { id: 'c', group: 'hakone', name: 'Inn', status: 'booked' },
+      { id: 'd', group: 'tokyo-last', name: 'Airport', status: 'picked' },
+    ],
+  });
+  const rows = stayTimeline(t);
+  assert.deepEqual(rows.map((r) => [r.range, r.name, r.nights, r.status, r.note]), [
+    ['8–9 May', 'Tokyo', 1, 'open', 'Not booked · 1 option'],
+    ['9–11 May', 'Grand', 2, 'booked', 'Booked'],
+    ['11–12 May', 'Inn', 1, 'booked', 'Booked'],
+    ['12–13 May', 'Airport', 1, 'picked', 'Picked'],
+  ]);
+  assert.equal(stayIndex(t).find((s) => s.id === 'tokyo').note, 'Part booked');
+  assert.equal(stayIndex(t).find((s) => s.id === 'hakone').note, 'Booked');
+  assert.deepEqual(stayTimeline(normalize({})), []);
 });
