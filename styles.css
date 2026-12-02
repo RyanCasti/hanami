@@ -697,9 +697,30 @@ button.day-sleep:hover { border-color: color-mix(in srgb, var(--teal) 50%, trans
 }
 .meal-tile { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: color-mix(in srgb, var(--pink-fill) 12%, var(--paper-solid)); color: var(--pink); }
 .meal-body { min-width: 0; display: grid; gap: 2px; }
-.meal-name { font: 500 18px/1.3 var(--serif); overflow-wrap: anywhere; }
-.meal-summary { font-size: 13.5px; color: var(--ink-2); overflow-wrap: anywhere; }
-.meal-body .details { margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--line); gap: 8px; }
+.meal-toggle {
+  display: grid; gap: 2px; width: 100%; min-height: 36px; padding: 0 28px 0 0; position: relative;
+  border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.meal-toggle.static { padding-right: 0; cursor: auto; }
+.meal-toggle:focus-visible { outline: 2px solid var(--pink); outline-offset: 4px; border-radius: 4px; }
+.meal-chevron { position: absolute; top: 4px; right: 4px; color: var(--ink-2); transition: transform 0.2s ease; }
+.meal-chevron .icon { width: 16px; height: 16px; }
+.meal-toggle[aria-expanded="true"] .meal-chevron { transform: rotate(180deg); }
+.meal-toggle:hover .meal-chevron { color: var(--pink); }
+.meal-name { display: block; font: 500 18px/1.3 var(--serif); overflow-wrap: anywhere; }
+.meal-summary {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+  font-size: 13.5px; color: var(--ink-2); overflow-wrap: anywhere;
+}
+.meal-toggle[aria-expanded="true"] .meal-summary { display: block; }
+.meal-time { display: inline-flex; align-items: center; gap: 5px; color: var(--ink); font-weight: 500; }
+.meal-time .icon { width: 14px; height: 14px; color: var(--ink-2); }
+.meal-toggle .meal-meta { margin-top: 4px; }
+.meal-more { display: grid; gap: 4px; margin-top: 6px; }
+.meal-more[hidden] { display: none; }
+/* Booking details stack label over value here, even on desktop: the card is too narrow for two columns. */
+.meal-body .details { grid-template-columns: minmax(0, 1fr); margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--line); gap: 8px; }
+.meal-body .detail { display: grid; gap: 2px; }
 .meal-body .detail dd { font-size: 14px; }
 .meal-hours { display: flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--ink-2); overflow-wrap: anywhere; }
 .meal-hours .icon { flex: none; width: 14px; height: 14px; }
@@ -709,6 +730,9 @@ button.day-sleep:hover { border-color: color-mix(in srgb, var(--teal) 50%, trans
 @media (min-width: 960px) {
   .meals { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 24px; }
   .meals-title { grid-column: 1 / -1; }
+  /* Three meal columns are narrow: drop the bowl tile so the name gets the width. */
+  .meal-card { grid-template-columns: minmax(0, 1fr) auto; gap: 4px; padding-left: 14px; }
+  .meal-tile { display: none; }
 }
 
 /* Desktop: one large card at a time; the rail and the arrow keys move between days. */

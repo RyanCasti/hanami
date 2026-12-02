@@ -76,21 +76,49 @@ const mealSheet = (ctx, day, meal, label) => {
   });
 };
 
+// Cards opened on this page load stay open when the day redraws after a save.
+const openCards = new Set();
+
+// Collapsed: name, the one-line summary, time and booking pill. Tap to show hours, links and booking details.
 const foodCard = (ctx, day, { plan, idea }, today) => {
   const { trip } = ctx;
   const place = idea || { title: plan.text, url: plan.url, city: day.city };
+  const name = place.title || plan.text || 'Food';
+  const hours = idea?.hours?.trim() && idea.booking !== 'booked' && h('p', { class: 'meal-hours' }, icon('clock', 14), idea.hours.trim());
+  const links = [mapLink(trip, place, true), idea && idea.url !== plan.url ? linkChip(idea.url) : linkChip(plan.url)].filter(Boolean);
+  const details = idea?.booking === 'booked' && detailsList(ctx, idea.details);
+  const hasMore = Boolean(hours || links.length || details);
+  const key = plan.id || name;
+  const open = hasMore && openCards.has(key);
+  const more = hasMore && h('div', { class: 'meal-more', hidden: !open },
+    hours,
+    links.length > 0 && h('div', { class: 'meal-meta' }, ...links),
+    details);
+  const head = [
+    h('span', { class: 'meal-name' }, name),
+    idea?.summary?.trim() && h('span', { class: 'meal-summary' }, idea.summary.trim()),
+    (plan.time || (idea && whenBadge(idea, today))) && h('span', { class: 'meal-meta' },
+      plan.time && h('span', { class: 'meal-time' }, icon('clock', 14), plan.time),
+      idea && whenBadge(idea, today)),
+  ];
+  const toggle = hasMore
+    ? h('button', {
+      type: 'button',
+      class: 'meal-toggle',
+      'aria-expanded': String(open),
+      on: {
+        click: (e) => {
+          const now = e.currentTarget.getAttribute('aria-expanded') !== 'true';
+          e.currentTarget.setAttribute('aria-expanded', String(now));
+          more.hidden = !now;
+          if (now) openCards.add(key); else openCards.delete(key);
+        },
+      },
+    }, ...head, h('span', { class: 'meal-chevron', 'aria-hidden': 'true' }, icon('down', 16)))
+    : h('div', { class: 'meal-toggle static' }, ...head);
   return h('div', { class: 'meal-card' },
     h('span', { class: 'meal-tile', 'aria-hidden': 'true' }, icon('bowl', 18)),
-    h('div', { class: 'meal-body' },
-      h('p', { class: 'meal-name' }, place.title || plan.text || 'Food'),
-      idea?.summary?.trim() && h('p', { class: 'meal-summary' }, idea.summary.trim()),
-      idea?.hours?.trim() && idea.booking !== 'booked' && h('p', { class: 'meal-hours' }, icon('clock', 14), idea.hours.trim()),
-      h('div', { class: 'meal-meta' },
-        plan.time && h('span', {}, plan.time),
-        idea && whenBadge(idea, today),
-        mapLink(trip, place, true),
-        idea && idea.url !== plan.url ? linkChip(idea.url) : linkChip(plan.url)),
-      idea?.booking === 'booked' && detailsList(ctx, idea.details)),
+    h('div', { class: 'meal-body' }, toggle, more),
     !ctx.readOnly && h('button', {
       type: 'button',
       class: 'icon-btn small',
