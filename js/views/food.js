@@ -239,7 +239,7 @@ const mustGoSection = (ctx, pool, today) => {
   return h('section', { class: 'book-queue must-go', 'aria-label': 'Booked and must-go' },
     h('div', { class: 'section-head' },
       h('h3', { class: 'section-title small' }, 'Booked & must-go'),
-      h('p', { class: 'section-sub' }, 'Booked first, then the must-gos by date')),
+      h('p', { class: 'section-sub' }, 'Must-gos by date, booked ones at the bottom')),
     h('ul', { class: 'book-list' }, list.map((i) => mustItem(ctx, i, today))));
 };
 

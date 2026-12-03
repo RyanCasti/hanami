@@ -263,7 +263,7 @@ test('bookingQueue: places to book, ranked ones in order, then the rest by booki
   assert.deepEqual(q.unranked.map((x) => x.id), ['e', 'b']);
 });
 
-test('mustGoList: booked places and mustGo ones, booked first, each by first date', () => {
+test('mustGoList: mustGo places first, booked ones last, each by first date', () => {
   const list = [
     { id: 'a', booking: 'to-book', mustGo: true, targets: [{ date: '2031-01-05' }] },
     { id: 'b', booking: 'booked', targets: [{ date: '2031-01-01' }, { date: '2031-01-09', note: 'Booked — seat B' }] },
@@ -273,7 +273,7 @@ test('mustGoList: booked places and mustGo ones, booked first, each by first dat
     { id: 'f', booking: null, mustGo: true },
     { id: 'g', booking: 'walk-in', mustGo: 'yes' },
   ];
-  assert.deepEqual(mustGoList(list).map((x) => x.id), ['e', 'b', 'c', 'a', 'f']);
+  assert.deepEqual(mustGoList(list).map((x) => x.id), ['c', 'a', 'f', 'e', 'b']);
 });
 
 test('bookedDates: the targets noted Booked, else every target', () => {
