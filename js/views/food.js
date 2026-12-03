@@ -2,12 +2,12 @@
 import { h, add, clear } from '../dom.js';
 import { icon } from '../icons.js';
 import { openSheet, field, choiceChips, toggleChips, confirmSheet } from '../sheet.js';
-import { todayIso, formatDay } from '../dates.js';
+import { todayIso, formatDay, formatShort } from '../dates.js';
 import { cityOf, MEALS } from '../model.js';
 import { safeUrl, hostLabel, newId } from '../safe.js';
 import { linkChip } from './days.js';
 import { pinSheet, heartButton, plannedFor, cityRail } from './ideas.js';
-import { isFood, bookWhen, foodOrder, foodSummary, bookingQueue, reorder, targetsOf, mealsOf, mealsText, MEAL_LABELS, notesFor } from '../journal.js';
+import { isFood, bookWhen, foodOrder, foodSummary, bookingQueue, reorder, targetsOf, mustGoList, bookedDates, mealsOf, mealsText, MEAL_LABELS, notesFor } from '../journal.js';
 import { noteCard } from './stays.js';
 import { whenBadge, mapLink } from './meals.js';
 
@@ -39,6 +39,9 @@ const foodSheet = (ctx, idea = null) => {
       const booking = choiceChips({ label: 'Booking', value: idea?.booking ?? '', options: BOOKING_INFO });
       const bookOn = h('input', { class: 'input', type: 'date', value: idea?.bookOn || '' });
       const whenField = field('When to book', bookOn, 'The day to book: when bookings open, or your own deadline');
+      const opens = h('input', { class: 'input', value: idea?.bookOpens || '', maxLength: 160, placeholder: 'Sat 16 Jan, 9:00 JST (11:00 Sydney) on TableCheck', autocomplete: 'off' });
+      const opensField = field('Bookings open', opens, 'One line for the Booked & must-go list: when and where seats open');
+      const mustGo = toggleChips({ label: 'Must-go', values: idea?.mustGo ? ['must'] : [], options: [{ value: 'must', label: 'Must-go' }] });
       const plan = h('textarea', { class: 'input', maxLength: 600, placeholder: 'Opens Tue 1 Dec, 4:00pm Sydney on omakase.in. Lunch or dinner, main counter' });
       plan.value = idea?.bookPlan || '';
       // Target dates: one row each, first choice first.
@@ -63,7 +66,7 @@ const foodSheet = (ctx, idea = null) => {
         h('span', { class: 'field-hint' }, 'First choice first, then fallbacks. Rows without a date are dropped.'));
       const planField = field('How to book', plan, 'The details for the To book list: when seats open, where, which seating you want');
       // A date and a plan only matter while the place still needs booking.
-      const syncWhen = () => { whenField.hidden = planField.hidden = targetsField.hidden = ['booked', 'walk-in'].includes(booking.value); };
+      const syncWhen = () => { whenField.hidden = opensField.hidden = planField.hidden = targetsField.hidden = ['booked', 'walk-in'].includes(booking.value); };
       booking.addEventListener('click', syncWhen);
       syncWhen();
       const error = h('p', { class: 'lock-error', role: 'alert' });
@@ -83,6 +86,8 @@ const foodSheet = (ctx, idea = null) => {
           hours: hours.value.trim(),
           booking: booking.value || null,
           bookOn: whenField.hidden ? null : bookOn.value || null,
+          bookOpens: opensField.hidden ? (idea?.bookOpens ?? '') : opens.value.trim(),
+          mustGo: mustGo.value.includes('must'),
           bookPlan: plan.value.trim(),
           targets: [...targetRows.children].map((r) => r.read()).filter(Boolean),
         };
@@ -103,7 +108,9 @@ const foodSheet = (ctx, idea = null) => {
         field('Opening hours', hours, 'As you would write it, with closed days'),
         h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Good for'), meals, h('span', { class: 'field-hint' }, 'Pick any that fit')),
         h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Booking'), booking),
+        h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Must-go'), mustGo, h('span', { class: 'field-hint' }, 'Shows it in Booked & must-go at the top, even before it is booked')),
         whenField,
+        opensField,
         targetsField,
         planField,
         field('Note', note),
@@ -144,7 +151,7 @@ const foodRow = (ctx, idea, today) => {
   const planned = plannedFor(trip, idea);
   return h('tr', { class: 'food-row' },
     h('td', { class: 'food-place' },
-      h('h3', { class: 'idea-title' }, idea.title || 'Untitled'),
+      h('h3', { class: 'idea-title' }, idea.title || 'Untitled', idea.mustGo === true && h('span', { class: 'must-tag' }, 'Must-go')),
       idea.note && h('p', { class: 'idea-note food-note' }, idea.note),
       h('div', { class: 'food-links' }, map, linkChip(idea.url)),
       planned.length > 0 && h('p', { class: 'idea-pinned' }, `Planned for ${planned.join(' and ')}`)),
@@ -193,6 +200,49 @@ const queueItem = (ctx, idea, n, ids, today) => {
       h('button', { type: 'button', class: 'icon-btn small', 'aria-label': `Edit ${idea.title}`, on: { click: () => foodSheet(ctx, idea) } }, icon('edit', 18))));
 };
 
+// One place in Booked & must-go: booked ones show the booked dates; the rest show target dates and
+// when bookings open (or that it is walk-in).
+const MUST_STATUS = { booked: 'Booked', 'walk-in': 'Walk-in', 'to-book': 'To book' };
+const dateLine = (t, k, tag) => h('li', { class: k ? 'fallback' : 'first' },
+  h('span', { class: 'target-tag' }, tag),
+  h('strong', {}, formatDay(t.date)),
+  t.meal && h('span', {}, MEAL_LABELS[t.meal]),
+  t.time && h('span', {}, t.time),
+  t.note && h('em', {}, t.note.replace(/^booked\s*[—–-]\s*/i, '')));
+const mustItem = (ctx, idea, today) => {
+  const booking = idea.booking ?? null;
+  const booked = booking === 'booked';
+  const dates = booked ? bookedDates(idea) : targetsOf(idea);
+  const opens = idea.bookOpens?.trim();
+  const on = typeof idea.bookOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(idea.bookOn) ? idea.bookOn : null;
+  let howLine = null;
+  if (booking === 'walk-in') howLine = opens || 'Walk-in, no booking. Queue on the day.';
+  else if (!booked) howLine = opens || (on ? `Book from ${formatShort(on)}` : 'Not known yet');
+  return h('li', { class: `must-item is-${booking || 'unsure'}` },
+    h('div', { class: 'book-head' },
+      h('h4', { class: 'book-title' }, idea.title || 'Untitled'),
+      h('span', { class: `must-status is-${booking || 'unsure'}` }, MUST_STATUS[booking] || 'Not sure'),
+      !booked && whenBadge(idea, today),
+      !ctx.readOnly && h('button', { type: 'button', class: 'icon-btn small must-edit', 'aria-label': `Edit ${idea.title}`, on: { click: () => foodSheet(ctx, idea) } }, icon('edit', 18))),
+    dates.length > 0
+      ? h('div', { class: 'book-targets' },
+        h('ol', {}, dates.map((t, k) => dateLine(t, booked ? 0 : k, booked ? 'Booked' : (k ? 'Fallback' : 'Target')))))
+      : h('p', { class: 'book-plan food-none' }, booked ? 'Booked date not added yet' : 'No target date yet'),
+    howLine && h('p', { class: 'must-how' }, h('span', { class: 'book-label' }, booking === 'walk-in' ? 'No booking' : 'Bookings open'), ' ', howLine),
+    idea.hours?.trim() && h('p', { class: 'must-hours' }, idea.hours.trim()),
+    h('div', { class: 'food-links' }, mapLink(ctx.trip, idea), linkChip(idea.url)));
+};
+
+const mustGoSection = (ctx, pool, today) => {
+  const list = mustGoList(pool);
+  if (!list.length) return null;
+  return h('section', { class: 'book-queue must-go', 'aria-label': 'Booked and must-go' },
+    h('div', { class: 'section-head' },
+      h('h3', { class: 'section-title small' }, 'Booked & must-go'),
+      h('p', { class: 'section-sub' }, 'Booked first, then the must-gos by date')),
+    h('ul', { class: 'book-list' }, list.map((i) => mustItem(ctx, i, today))));
+};
+
 const bookingSection = (ctx, pool, today) => {
   const { ranked, unranked } = bookingQueue(pool);
   if (!ranked.length && !unranked.length) return null;
@@ -225,6 +275,7 @@ export const render = ({ main: root, rail }, ctx) => {
         h('h2', { class: 'section-title' }, 'Food'),
         h('p', { class: 'section-sub' }, foodSummary(pool))),
       notesFor(trip, 'food').length > 0 && h('div', { class: 'notes food-notes' }, notesFor(trip, 'food').map(noteCard)),
+      mustGoSection(ctx, pool, today),
       bookingSection(ctx, pool, today),
       h('h3', { class: 'section-title small food-all' }, 'All places'),
       !ctx.readOnly && h('button', { type: 'button', class: 'add-wide', on: { click: () => foodSheet(ctx) } }, icon('plus'), 'Add a place to eat'),

@@ -203,6 +203,25 @@ export const bookingQueue = (list) => {
   };
 };
 
+// The "Booked & must-go" list: everything booked, plus places marked mustGo. Booked ones first, then
+// the rest; each group by its first date (booked date, else first target), undated last.
+export const isMustGo = (idea) => bookingOf(idea) === 'booked' || idea?.mustGo === true;
+// The dates a booked place is booked for: targets whose note starts with "Booked", else all its targets.
+export const bookedDates = (idea) => {
+  const all = targetsOf(idea);
+  const booked = all.filter((t) => /^booked\b/i.test(t.note));
+  return booked.length ? booked : all;
+};
+const firstDate = (idea) => (bookingOf(idea) === 'booked' ? bookedDates(idea) : targetsOf(idea))
+  .map((t) => t.date).sort()[0] || '9999';
+export const mustGoList = (list) => list
+  .filter(isMustGo)
+  .map((idea, i) => ({ idea, i }))
+  .sort((a, b) => (bookingOf(a.idea) === 'booked' ? 0 : 1) - (bookingOf(b.idea) === 'booked' ? 0 : 1)
+    || firstDate(a.idea).localeCompare(firstDate(b.idea))
+    || a.i - b.i)
+  .map((x) => x.idea);
+
 // The ranked ids after moving one place: up or down a step, to the end ('add'), or out of the order ('remove').
 export const reorder = (ids, id, move) => {
   const out = ids.filter((x) => x !== id);

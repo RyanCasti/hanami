@@ -4,7 +4,7 @@ import { normalize } from '../js/model.js';
 import { TODO_GROUPS } from '../js/model.js';
 import {
   titleWords, datesLine, dayGroups, daySubtitle, ideaFilters,
-  foodMapUrl, bookWhen, foodOrder, foodSummary, bookingQueue, reorder, targetsOf, dayMeals, mealChoices, mealsText,
+  foodMapUrl, bookWhen, foodOrder, foodSummary, bookingQueue, reorder, targetsOf, mustGoList, bookedDates, dayMeals, mealChoices, mealsText,
   TODO_LABELS, todoSummary, stayGroupLabel, stayIndex, stayMapUrl, notesFor, stayTimeline,
 } from '../js/journal.js';
 
@@ -261,6 +261,25 @@ test('bookingQueue: places to book, ranked ones in order, then the rest by booki
   const q = bookingQueue(list);
   assert.deepEqual(q.ranked.map((x) => x.id), ['d', 'a']);
   assert.deepEqual(q.unranked.map((x) => x.id), ['e', 'b']);
+});
+
+test('mustGoList: booked places and mustGo ones, booked first, each by first date', () => {
+  const list = [
+    { id: 'a', booking: 'to-book', mustGo: true, targets: [{ date: '2031-01-05' }] },
+    { id: 'b', booking: 'booked', targets: [{ date: '2031-01-01' }, { date: '2031-01-09', note: 'Booked — seat B' }] },
+    { id: 'c', booking: 'walk-in', mustGo: true, targets: [{ date: '2031-01-02' }] },
+    { id: 'd', booking: 'to-book' },
+    { id: 'e', booking: 'booked', targets: [{ date: '2031-01-03' }] },
+    { id: 'f', booking: null, mustGo: true },
+    { id: 'g', booking: 'walk-in', mustGo: 'yes' },
+  ];
+  assert.deepEqual(mustGoList(list).map((x) => x.id), ['e', 'b', 'c', 'a', 'f']);
+});
+
+test('bookedDates: the targets noted Booked, else every target', () => {
+  assert.deepEqual(bookedDates({ targets: [{ date: '2031-01-01' }, { date: '2031-01-02', note: 'booked - 10:55' }] }).map((t) => t.date), ['2031-01-02']);
+  assert.deepEqual(bookedDates({ targets: [{ date: '2031-01-01' }] }).map((t) => t.date), ['2031-01-01']);
+  assert.deepEqual(bookedDates({}), []);
 });
 
 test('reorder moves one place up, down, to the end or out, and stays inside the list', () => {
