@@ -1131,6 +1131,9 @@ span.food-status { padding-right: 12px; background-image: none; }
   background: var(--paper);
   box-shadow: var(--shadow);
 }
+/* Two hotels in one city (split nights): a small gap so the framed cards don't touch. */
+.booked-card + .booked-card { margin-top: 14px; }
+.booked-card + .stay-list { margin-top: 10px; }
 .booked-card .stay-name { font-size: 24px; }
 .stay-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .booked-card .stay-why { margin-top: 6px; }
