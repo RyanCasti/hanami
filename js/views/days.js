@@ -6,6 +6,7 @@ import { stayFor, cityOf, personName, SLOTS } from '../model.js';
 import { safeUrl, hostLabel, linkKind, newId, safeStorage } from '../safe.js';
 import { dayGroups, daySubtitle, isFood } from '../journal.js';
 import { dayFood } from './meals.js';
+import { detailsList } from './stays.js';
 
 export const SLOT_INFO = {
   morning: { label: 'Morning' },
@@ -89,6 +90,13 @@ const addPlanSheet = (ctx, day, slot) => {
   });
 };
 
+// A booked idea (tickets, tours) shows its booking details under the plan, folded away.
+const bookedDetails = (ctx, p) => {
+  const idea = p.ideaId && ctx.trip.ideas.find((i) => i.id === p.ideaId);
+  const list = idea?.booking === 'booked' && detailsList(ctx, idea.details);
+  return list && h('details', { class: 'fold plan-details' }, h('summary', {}, 'Booking details'), list);
+};
+
 const planItem = (ctx, day, p) =>
   h('div', { class: 'plan-item' },
     h('span', { class: 'plan-time' }, p.time || ''),
@@ -97,7 +105,8 @@ const planItem = (ctx, day, p) =>
       h('div', { class: 'plan-meta' },
         linkChip(p.url),
         p.ideaId && h('span', {}, icon('leaf', 14), ' From ideas'),
-        h('span', {}, personName(ctx.trip, p.by)))),
+        h('span', {}, personName(ctx.trip, p.by))),
+      bookedDetails(ctx, p)),
     !ctx.readOnly && h('button', {
       type: 'button',
       class: 'icon-btn small',
