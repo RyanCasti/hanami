@@ -2,10 +2,10 @@ import { h, add, reducedMotion } from '../dom.js';
 import { icon } from '../icons.js';
 import { openSheet, field, confirmSheet } from '../sheet.js';
 import { formatDay, formatFull, todayIso } from '../dates.js';
-import { stayFor, cityOf, personName, SLOTS } from '../model.js';
+import { stayFor, cityOf, personName, SLOTS, MEALS, MEAL_SLOT } from '../model.js';
 import { safeUrl, hostLabel, linkKind, newId, safeStorage } from '../safe.js';
-import { dayGroups, daySubtitle, isFood } from '../journal.js';
-import { dayFood } from './meals.js';
+import { dayGroups, daySubtitle, isFood, MEAL_LABELS } from '../journal.js';
+import { foodCard, mealGap, mealSheet } from './meals.js';
 import { detailsList } from './stays.js';
 import { assignmentOf, packagesOn, hoursText } from '../packages.js';
 
@@ -42,7 +42,13 @@ export const linkChip = (url) => {
   return h('a', { class: 'link-chip', href, target: '_blank', rel: 'noopener noreferrer' }, icon(LINK_ICON[linkKind(href)], 15), h('span', { class: 'link-chip-text' }, hostLabel(href)));
 };
 
-const sortPlan = (a, b) => (a.time || '99:99').localeCompare(b.time || '99:99');
+// The meal that belongs in each slot: breakfast in the morning, lunch in the afternoon, dinner in the evening.
+const SLOT_MEAL = Object.fromEntries(MEALS.map((m) => [MEAL_SLOT[m], m]));
+const slotOf = (p) => (p.meal && MEAL_SLOT[p.meal]) || p.slot;
+
+// By time. Untimed meals go first in their slot, untimed plans last.
+const sortKey = (p) => p.time || (p.meal ? '00:00' : '99:99');
+const sortPlan = (a, b) => sortKey(a).localeCompare(sortKey(b));
 
 const addPlanSheet = (ctx, day, slot) => {
   const { trip } = ctx;
@@ -51,7 +57,7 @@ const addPlanSheet = (ctx, day, slot) => {
     build: (body, close) => {
       const id = newId('plan');
       let done = false;
-      const text = h('input', { class: 'input', maxLength: 140, placeholder: 'Dinner at Pontocho', autocomplete: 'off', autofocus: true });
+      const text = h('input', { class: 'input', maxLength: 140, placeholder: 'Walk around Asakusa', autocomplete: 'off', autofocus: true });
       const time = h('input', { class: 'input', type: 'time' });
       const link = h('input', { class: 'input', type: 'url', inputMode: 'url', placeholder: 'https://', autocomplete: 'off' });
       const error = h('p', { class: 'lock-error', role: 'alert' });
@@ -68,9 +74,16 @@ const addPlanSheet = (ctx, day, slot) => {
         submit({ text: text.value.trim(), time: time.value || null, url: safeUrl(url) });
       };
       const pinned = new Set(trip.days.flatMap((d) => d.plan.map((p) => p.ideaId)).filter(Boolean));
-      // Food has its own Breakfast, Lunch and Dinner rows on the day, so it isn't offered here.
+      // Food goes through the meal picker, so it gets a booking status and Maps link: offer it first.
+      const meal = SLOT_MEAL[slot];
+      const food = meal && h('button', {
+        type: 'button',
+        class: 'add-food',
+        on: { click: () => { done = true; close(); mealSheet(ctx, day, meal, MEAL_LABELS[meal]); } },
+      }, icon('bowl', 18), h('span', {}, `Add food for ${MEAL_LABELS[meal].toLowerCase()}`), h('span', { 'aria-hidden': 'true' }, '→'));
       const nearby = trip.ideas.filter((i) => i.city === day.city && !pinned.has(i.id) && !isFood(i));
       add(body,
+        food,
         field('What', text),
         field('Time (optional)', time),
         field('Link (optional)', link),
@@ -152,6 +165,7 @@ const dayPackages = (ctx, day) => {
 
 const dayCard = (ctx, day, n) => {
   const { trip } = ctx;
+  const today = todayIso();
   const cityName = cityOf(trip, day.city)?.name || day.city || '';
   const subtitle = daySubtitle(trip, day);
   return h('article', { class: 'day-card', dataset: { date: day.date }, 'aria-label': `Day ${n}, ${formatDay(day.date)}` },
@@ -168,14 +182,18 @@ const dayCard = (ctx, day, n) => {
         h('span', { class: 'timeline-text' }, t.text)))),
     h('div', { class: 'slots' },
       ...SLOTS.map((slot) => {
-        const items = day.plan.filter((p) => p.slot === slot && !p.meal).sort(sortPlan);
+        const meal = SLOT_MEAL[slot];
+        const items = day.plan.filter((p) => slotOf(p) === slot).sort(sortPlan);
+        const hasMeal = items.some((p) => p.meal === meal);
         return h('section', { class: 'slot' },
           h('div', { class: 'slot-head' },
             h('h3', { class: 'slot-name' }, SLOT_INFO[slot].label),
             !ctx.readOnly && h('button', { type: 'button', class: 'slot-add', 'aria-label': `Add to ${SLOT_INFO[slot].label.toLowerCase()}`, on: { click: () => addPlanSheet(ctx, day, slot) } }, icon('plus'), 'Add')),
-          items.length ? items.map((p) => planItem(ctx, day, p)) : h('p', { class: 'slot-empty' }, 'Nothing planned yet'));
-      })),
-    dayFood(ctx, day));
+          meal && !hasMeal && mealGap(ctx, day, meal, MEAL_LABELS[meal]),
+          items.map((p) => (p.meal
+            ? foodCard(ctx, day, { plan: p, idea: ctx.trip.ideas.find((i) => i.id === p.ideaId) || null }, today)
+            : planItem(ctx, day, p))));
+      })));
 };
 
 const typing = (el) => el instanceof Element && el.closest('input, textarea, select, [contenteditable="true"]') !== null;

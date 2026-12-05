@@ -1,4 +1,4 @@
-// Food on the day view: Breakfast, Lunch and Dinner, each holding any number of food stops.
+// Food on the day view: meal cards that sit in the Morning, Afternoon and Evening slots next to the plans.
 import { h, add } from '../dom.js';
 import { icon } from '../icons.js';
 import { openSheet, field, confirmSheet } from '../sheet.js';
@@ -7,7 +7,7 @@ import { MEAL_SLOT } from '../model.js';
 import { safeUrl, newId } from '../safe.js';
 import { linkChip } from './days.js';
 import { detailsList } from './stays.js';
-import { dayMeals, mealChoices, foodMapUrl, bookWhen, cityName } from '../journal.js';
+import { mealChoices, foodMapUrl, bookWhen, cityName } from '../journal.js';
 
 const BADGE = { overdue: 'overdue', soon: 'tbc', done: 'booked', todo: '', set: '' };
 
@@ -30,7 +30,7 @@ export const mapLink = (trip, idea, compact = false) => {
   }, icon('pin', 16), compact ? 'Maps' : map.search ? 'Search' : 'Open');
 };
 
-const mealSheet = (ctx, day, meal, label) => {
+export const mealSheet = (ctx, day, meal, label) => {
   const { trip } = ctx;
   openSheet({
     title: `${label}, ${formatDay(day.date)}`,
@@ -80,7 +80,7 @@ const mealSheet = (ctx, day, meal, label) => {
 const openCards = new Set();
 
 // Collapsed: name, the one-line summary, time and booking pill. Tap to show hours, links and booking details.
-const foodCard = (ctx, day, { plan, idea }, today) => {
+export const foodCard = (ctx, day, { plan, idea }, today) => {
   const { trip } = ctx;
   const place = idea || { title: plan.text, url: plan.url, city: day.city };
   const name = place.title || plan.text || 'Food';
@@ -132,16 +132,14 @@ const foodCard = (ctx, day, { plan, idea }, today) => {
     }, icon('close')));
 };
 
-export const dayFood = (ctx, day) => {
-  const today = todayIso();
-  return h('section', { class: 'meals', 'aria-label': 'Food' },
-    h('h3', { class: 'meals-title' }, icon('bowl', 18), 'Food'),
-    ...dayMeals(ctx.trip, day).map(({ meal, label, items }) =>
-      h('div', { class: 'meal' },
-        h('div', { class: 'meal-head' },
-          h('h4', { class: 'meal-label' }, label),
-          !ctx.readOnly && h('button', { type: 'button', class: 'slot-add', 'aria-label': `Add ${label.toLowerCase()}`, on: { click: () => mealSheet(ctx, day, meal, label) } }, icon('plus'), 'Add')),
-        items.length
-          ? h('div', { class: 'meal-list' }, items.map((it) => foodCard(ctx, day, it, today)))
-          : h('p', { class: 'meal-empty' }, 'Not picked yet'))));
+// An open meal on the day: a dashed row in its slot, so it's clear lunch is still to pick.
+export const mealGap = (ctx, day, meal, label) => {
+  const inner = [
+    h('span', { class: 'meal-gap-icon', 'aria-hidden': 'true' }, icon('bowl', 16)),
+    h('span', { class: 'meal-gap-text' }, h('strong', {}, label), ' not picked yet'),
+  ];
+  return ctx.readOnly
+    ? h('div', { class: 'meal-gap' }, ...inner)
+    : h('button', { type: 'button', class: 'meal-gap', 'aria-label': `Pick ${label.toLowerCase()}`, on: { click: () => mealSheet(ctx, day, meal, label) } },
+      ...inner, h('span', { class: 'meal-gap-add', 'aria-hidden': 'true' }, icon('plus'), 'Add'));
 };
