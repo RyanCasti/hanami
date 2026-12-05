@@ -11,7 +11,7 @@ export const MEALS = ['breakfast', 'lunch', 'dinner'];
 export const MEAL_SLOT = { breakfast: 'morning', lunch: 'afternoon', dinner: 'evening' };
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-const COLLECTIONS = ['people', 'cities', 'days', 'ideas', 'todos', 'flights', 'stays', 'notes'];
+const COLLECTIONS = ['people', 'cities', 'days', 'ideas', 'todos', 'shopping', 'flights', 'stays', 'notes'];
 
 export class DataError extends Error {
   constructor(message) {
@@ -45,6 +45,7 @@ export const normalize = (raw) => {
   t.trip = trip;
   t.ideas = t.ideas.map((i) => ({ ...i, title: str(i.title), note: str(i.note), hearts: Array.isArray(i.hearts) ? i.hearts : [] }));
   t.todos = t.todos.map((x) => ({ ...x, text: str(x.text), group: oneOf(x.group, TODO_GROUPS, 'admin'), due: dateOrNull(x.due) }));
+  t.shopping = t.shopping.map((x) => ({ ...x, text: str(x.text), note: str(x.note), done: x.done === true }));
   t.stays = t.stays.map((s) => ({
     ...s,
     name: str(s.name),

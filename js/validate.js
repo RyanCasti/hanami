@@ -108,6 +108,20 @@ export const validateTrip = (raw) => {
     need(typeof x?.done === 'boolean', `todos[${i}].done must be true or false`);
     person(x?.doneBy, `todos[${i}].doneBy`);
   });
+  need(raw.shopping === undefined || Array.isArray(raw.shopping), 'shopping must be a list');
+  const ideaIds = new Set(arr(raw.ideas).map((x) => x?.id));
+  arr(raw.shopping).forEach((x, i) => {
+    const w = `shopping[${i}]`;
+    if (!isObj(x)) return out.push(`${w} must be an object`);
+    seeId(x.id, w);
+    need(typeof x.text === 'string' && x.text.trim() !== '', `${w}.text is missing`);
+    need(x.note === undefined || x.note === null || typeof x.note === 'string', `${w}.note must be text or null`);
+    need(x.ideaId === undefined || x.ideaId === null || ideaIds.has(x.ideaId), `${w}.ideaId must be an idea id or null`);
+    need(typeof x.done === 'boolean', `${w}.done must be true or false`);
+    person(x.doneBy, `${w}.doneBy`);
+    person(x.by, `${w}.by`);
+    url(x.url, `${w}.url`);
+  });
   arr(raw.stays).forEach((x, i) => {
     seeId(x?.id, `stays[${i}]`);
     enumOf(x?.group, GROUPS, `stays[${i}].group`);

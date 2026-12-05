@@ -12,6 +12,7 @@ const STATUS_VERBS = {
 };
 
 const pick = (obj, keys) => Object.fromEntries(keys.filter((k) => k in (obj || {})).map((k) => [k, obj[k]]));
+const str = (v) => (typeof v === 'string' ? v : '');
 const UNCHANGED = (trip) => ({ trip, changed: false, message: '' });
 
 const handlers = {
@@ -87,6 +88,36 @@ const handlers = {
     if (!todo) return null;
     t.todos = t.todos.filter((x) => x.id !== id);
     return `removed to-do "${todo.text}"`;
+  },
+  addShop(t, { item }, by) {
+    const text = typeof item?.text === 'string' ? item.text.trim() : '';
+    if (!item?.id || !text || t.shopping.some((x) => x.id === item.id)) return null;
+    t.shopping.push({ id: item.id, text, note: str(item.note).trim(), ideaId: item.ideaId || null, done: false, doneBy: null, by, added: todayIso() });
+    return `added "${text}" to the shopping list`;
+  },
+  editShop(t, { id, fields }) {
+    const item = t.shopping.find((x) => x.id === id);
+    if (!item || !fields) return null;
+    const next = { ...item };
+    if (typeof fields.text === 'string' && fields.text.trim()) next.text = fields.text.trim();
+    if ('note' in fields) next.note = str(fields.note).trim();
+    if ('ideaId' in fields) next.ideaId = fields.ideaId || null;
+    if (JSON.stringify(next) === JSON.stringify(item)) return null;
+    Object.assign(item, next);
+    return `edited "${item.text}" on the shopping list`;
+  },
+  setShopDone(t, { id, done }, by) {
+    const item = t.shopping.find((x) => x.id === id);
+    if (!item || Boolean(item.done) === Boolean(done)) return null;
+    item.done = Boolean(done);
+    item.doneBy = done ? by : null;
+    return done ? `bought "${item.text}"` : `put "${item.text}" back on the shopping list`;
+  },
+  deleteShop(t, { id }) {
+    const item = t.shopping.find((x) => x.id === id);
+    if (!item) return null;
+    t.shopping = t.shopping.filter((x) => x.id !== id);
+    return `removed "${item.text}" from the shopping list`;
   },
   addStay(t, { stay }, by) {
     if (!stay?.id || !GROUPS.includes(stay.group) || t.stays.some((s) => s.id === stay.id)) return null;

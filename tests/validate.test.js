@@ -170,3 +170,16 @@ test('packages: day, hours, slot and rules are checked', () => {
   const out = validateTrip(t).join('\n');
   for (const k of ['day', 'hours', 'slot', 'closed', 'onlyOn']) assert.match(out, new RegExp(`packages\\[0\\]\\.${k}`));
 });
+
+test('shopping items are checked', () => {
+  const base = {
+    version: 1, trip: { start: '2031-03-01', end: '2031-03-01' }, people: [{ id: 'p1' }], cities: [{ id: 'tokyo' }],
+    days: [{ date: '2031-03-01', city: 'tokyo', sleep: null, plan: [] }],
+    ideas: [{ id: 'i1', kind: 'shop', by: 'p1' }],
+  };
+  const ok = { id: 's1', text: 'Shoes', note: '', ideaId: 'i1', done: false, doneBy: null, by: 'p1' };
+  assert.deepEqual(validateTrip({ ...base, shopping: [ok] }), []);
+  assert.deepEqual(validateTrip(base), []);
+  const bad = validateTrip({ ...base, shopping: [{ ...ok, text: '', ideaId: 'nope', done: 'no' }] });
+  assert.equal(bad.length, 3, bad.join('\n'));
+});

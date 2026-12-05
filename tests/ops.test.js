@@ -193,3 +193,22 @@ test('movePlans moves plan items between days', () => {
   assert.match(r.message, /moved 1 plan item/);
   assert.equal(applyOp(t, { type: 'movePlans', items: [{ date: '2031-03-01', id: 'nope' }], to: '2031-03-02' }, 'p1').changed, false);
 });
+
+test('shopping: add, edit, tick and delete', () => {
+  const t = fixture();
+  assert.deepEqual(t.shopping, []);
+  const a = applyOp(t, { type: 'addShop', item: { id: 's1', text: '  Shoes ', note: 'Size 27', ideaId: 'i1' } }, 'p1');
+  assert.equal(a.changed, true);
+  assert.deepEqual({ ...a.trip.shopping[0], added: 'x' }, { id: 's1', text: 'Shoes', note: 'Size 27', ideaId: 'i1', done: false, doneBy: null, by: 'p1', added: 'x' });
+  assert.equal(a.message, 'Ana: added "Shoes" to the shopping list');
+  assert.equal(applyOp(a.trip, { type: 'addShop', item: { id: 's2', text: '  ' } }, 'p1').changed, false);
+  const e = applyOp(a.trip, { type: 'editShop', id: 's1', fields: { note: 'Size 27.5', ideaId: null } }, 'p2');
+  assert.equal(e.trip.shopping[0].note, 'Size 27.5');
+  assert.equal(e.trip.shopping[0].ideaId, null);
+  assert.equal(applyOp(e.trip, { type: 'editShop', id: 's1', fields: { note: 'Size 27.5' } }, 'p2').changed, false);
+  const d = applyOp(e.trip, { type: 'setShopDone', id: 's1', done: true }, 'p2');
+  assert.equal(d.trip.shopping[0].doneBy, 'p2');
+  assert.equal(d.message, 'Ben: bought "Shoes"');
+  const r = applyOp(d.trip, { type: 'deleteShop', id: 's1' }, 'p1');
+  assert.deepEqual(r.trip.shopping, []);
+});

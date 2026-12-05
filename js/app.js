@@ -14,6 +14,7 @@ import * as ideas from './views/ideas.js';
 import * as food from './views/food.js';
 import * as todos from './views/todos.js';
 import * as stays from './views/stays.js';
+import * as shopping from './views/shopping.js';
 
 const DATA_REPO = { owner: 'RyanCasti', repo: 'hanami-data' };
 const SYNC_MS = 60000;
@@ -22,6 +23,7 @@ const TABS = [
   { id: 'ideas', label: 'Ideas', rail: 'Filter ideas by city', view: ideas },
   { id: 'food', label: 'Food', rail: 'Filter food by city', view: food },
   { id: 'todo', label: 'To-do', rail: 'To-do groups', view: todos },
+  { id: 'shopping', label: 'Shop', rail: 'Shopping list', view: shopping },
   { id: 'stays', label: 'Stays', rail: 'Stays index', view: stays },
 ];
 
