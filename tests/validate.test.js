@@ -144,3 +144,20 @@ test('booked food: summary text and details rows like a stay', () => {
   assert.match(out, /ideas\[0\]\.details must be/);
   assert.match(out, /details\[0\] is a link/);
 });
+
+test('packages: ids unique, ideas and pairs point at real packages', () => {
+  const t = good();
+  t.packages = [
+    { id: 'pkg-a', city: 'tokyo', name: 'East', time: '2 hrs', also: ['Park'], pairs: [{ with: 'pkg-b', text: 'Close' }] },
+    { id: 'pkg-b', city: 'tokyo', name: 'West' },
+  ];
+  t.ideas[0].package = 'pkg-a';
+  assert.deepEqual(validateTrip(t), []);
+  t.ideas[0].package = 'pkg-x';
+  t.packages[0].pairs[0].with = 'pkg-a';
+  t.packages[1].id = 'idea-a';
+  const out = validateTrip(t).join('\n');
+  assert.match(out, /ideas\[0\]\.package/);
+  assert.match(out, /packages\[0\]\.pairs\[0\]/);
+  assert.match(out, /duplicate id "idea-a"/);
+});

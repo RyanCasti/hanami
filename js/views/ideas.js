@@ -6,6 +6,7 @@ import { cityOf, personName, KINDS, SLOTS, MEALS, MEAL_SLOT } from '../model.js'
 import { safeUrl, hostLabel, linkKind, newId } from '../safe.js';
 import { linkChip, SLOT_INFO } from './days.js';
 import { ideaFilters, isFood, mealsOf, MEAL_LABELS } from '../journal.js';
+import { packagesOf, packageOf, packageIdeas, pairsFor } from '../packages.js';
 
 const KIND_INFO = {
   food: { label: 'Food', icon: 'bowl' },
@@ -28,6 +29,15 @@ const tileIcon = (idea) => {
   return LINK_ICON[kind] || KIND_INFO[idea.kind]?.icon || 'sparkle';
 };
 
+// The package choice in the idea and food sheets. Null when the trip has no packages.
+export const packageChips = (trip, idea) => {
+  const pkgs = packagesOf(trip);
+  if (!pkgs.length) return null;
+  return choiceChips({ label: 'Package', value: packageOf(trip, idea)?.id ?? null, allowNone: true, options: pkgs.map((p) => ({ value: p.id, label: p.name || p.id })) });
+};
+export const packageField = (chips) => h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Package'), chips,
+  h('span', { class: 'field-hint' }, 'Nearby places done together. Tap again to take it out'));
+
 const ideaSheet = (ctx, idea = null) => {
   const { trip } = ctx;
   openSheet({
@@ -42,12 +52,13 @@ const ideaSheet = (ctx, idea = null) => {
       const city = choiceChips({ label: 'City', value: idea?.city ?? null, allowNone: true, options: trip.cities.map((c) => ({ value: c.id, label: c.name })) });
       // Food has its own tab, so it isn't offered here.
       const kind = choiceChips({ label: 'Kind', value: idea?.kind ?? 'see', options: KINDS.filter((k) => k !== 'food').map((k) => ({ value: k, label: KIND_INFO[k].label })) });
+      const pkg = packageChips(trip, idea);
       const error = h('p', { class: 'lock-error', role: 'alert' });
       const save = async () => {
         const url = link.value.trim();
         if (url && !safeUrl(url)) return (error.textContent = 'Links need to start with https://');
         if (!url && !title.value.trim()) return (error.textContent = 'Add a link or a name first.');
-        const fields = { title: title.value.trim() || hostLabel(safeUrl(url)), url: safeUrl(url), note: note.value.trim(), city: city.value, kind: kind.value };
+        const fields = { title: title.value.trim() || hostLabel(safeUrl(url)), url: safeUrl(url), note: note.value.trim(), city: city.value, kind: kind.value, ...(pkg && { package: pkg.value }) };
         if (done) return;
         done = true;
         close();
@@ -63,6 +74,7 @@ const ideaSheet = (ctx, idea = null) => {
         field('Note', note),
         h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'City'), city),
         h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Kind'), kind),
+        pkg && packageField(pkg),
         error,
         h('div', { class: 'sheet-actions' },
           idea && h('button', {
@@ -164,6 +176,33 @@ const ideaItem = (ctx, idea) => {
         !ctx.readOnly && h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Edit or delete', on: { click: () => ideaSheet(ctx, idea) } }, icon('edit', 20)))));
 };
 
+// One package: its rough time, what's fixed, the food and extras in it, what it pairs with,
+// then its idea cards.
+const packageSection = (ctx, pkg, cards) => {
+  const { trip } = ctx;
+  const food = packageIdeas(trip, pkg).filter(isFood);
+  const also = (Array.isArray(pkg.also) ? pkg.also : []).filter((a) => typeof a === 'string' && a.trim());
+  const pairs = pairsFor(trip, pkg);
+  return h('section', { class: 'pkg', id: `pkg-${pkg.id}`, 'aria-label': pkg.name || 'Package' },
+    h('div', { class: 'pkg-head' },
+      h('h3', { class: 'pkg-name' }, pkg.name || 'Package'),
+      pkg.time && h('span', { class: 'pkg-time' }, icon('clock', 14), pkg.time)),
+    pkg.fixed && h('p', { class: 'pkg-fixed' }, pkg.fixed),
+    food.length > 0 && h('div', { class: 'pkg-line' },
+      h('span', { class: 'pkg-label' }, 'Eat'),
+      h('ul', { class: 'pkg-stops' }, food.map((f) => h('li', {}, icon('bowl', 14), f.title || 'Untitled',
+        f.booking === 'booked' && h('span', { class: 'badge booked' }, 'Booked'))))),
+    also.length > 0 && h('div', { class: 'pkg-line' },
+      h('span', { class: 'pkg-label' }, 'Also'),
+      h('ul', { class: 'pkg-stops' }, also.map((a) => h('li', {}, icon('pin', 14), a)))),
+    (pairs.length > 0 || pkg.pairsNote) && h('div', { class: 'pkg-line' },
+      h('span', { class: 'pkg-label' }, 'Pairs with'),
+      h('ul', { class: 'pkg-pairs' },
+        pairs.map((p) => h('li', {}, h('a', { href: `#pkg-${p.id}` }, p.name), p.text && ` — ${p.text}`)),
+        pkg.pairsNote && h('li', {}, pkg.pairsNote))),
+    cards.length > 0 && h('ul', { class: 'idea-list' }, cards.map((i) => ideaItem(ctx, i))));
+};
+
 export const render = ({ main: root, rail }, ctx) => {
   const { trip } = ctx;
   const pool = trip.ideas.filter((i) => !isFood(i));
@@ -172,6 +211,8 @@ export const render = ({ main: root, rail }, ctx) => {
     clear(root);
     clear(rail);
     const shown = pool.filter((i) => filter === 'all' || i.city === filter).slice().reverse();
+    const pkgs = packagesOf(trip, filter);
+    const loose = shown.filter((i) => !packageOf(trip, i));
     add(rail, cityRail(trip, pool, filter, (value) => {
       filter = value;
       draw();
@@ -182,9 +223,15 @@ export const render = ({ main: root, rail }, ctx) => {
         h('h2', { class: 'section-title' }, 'Ideas'),
         h('p', { class: 'section-sub' }, `${pool.length} saved`)),
       !ctx.readOnly && h('button', { type: 'button', class: 'add-wide', on: { click: () => ideaSheet(ctx) } }, icon('plus'), 'Add an idea'),
-      shown.length
-        ? h('ul', { class: 'idea-list' }, shown.map((i) => ideaItem(ctx, i)))
-        : h('div', { class: 'empty' },
+      pkgs.length > 0 && h('div', { class: 'pkgs' },
+        h('div', { class: 'section-head' },
+          h('h3', { class: 'section-title small' }, 'Packages'),
+          h('p', { class: 'section-sub' }, 'Nearby places to do together, with rough times')),
+        pkgs.map((p) => packageSection(ctx, p, shown.filter((i) => i.package === p.id)))),
+      pkgs.length > 0 && loose.length > 0 && h('h3', { class: 'section-title small pkg-rest' }, 'Not in a package'),
+      loose.length
+        ? h('ul', { class: 'idea-list' }, loose.map((i) => ideaItem(ctx, i)))
+        : !pkgs.length && h('div', { class: 'empty' },
           h('strong', {}, filter === 'all' ? 'No ideas yet' : `No ${cityOf(trip, filter)?.name || ''} ideas yet`),
           'Paste an Instagram post, a Maps pin or any link you want to try. Food goes in the Food tab.'),
     );

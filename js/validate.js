@@ -48,8 +48,25 @@ export const validateTrip = (raw) => {
     need(actual[actual.length - 1] === trip.end, 'the last day must be trip.end');
   }
 
+  need(raw.packages === undefined || Array.isArray(raw.packages), 'packages must be a list');
+  const pkgIds = new Set();
+  arr(raw.packages).forEach((x, i) => {
+    const w = `packages[${i}]`;
+    if (!isObj(x)) return out.push(`${w} must be an object`);
+    seeId(x.id, w);
+    pkgIds.add(x.id);
+    need(typeof x.name === 'string' && x.name.trim() !== '', `${w}.name is missing`);
+    need(x.city === null || x.city === undefined || cities.has(x.city), `${w}.city must be a city id or null`);
+    for (const k of ['time', 'fixed', 'pairsNote']) need(x[k] === undefined || x[k] === null || typeof x[k] === 'string', `${w}.${k} must be text or null`);
+    need(x.also === undefined || (Array.isArray(x.also) && x.also.every((a) => typeof a === 'string')), `${w}.also must be a list of text`);
+    need(x.pairs === undefined || Array.isArray(x.pairs), `${w}.pairs must be a list`);
+  });
+  arr(raw.packages).forEach((x, i) => arr(x?.pairs).forEach((pr, j) =>
+    need(isObj(pr) && pkgIds.has(pr.with) && pr.with !== x.id, `packages[${i}].pairs[${j}].with must be another package's id`)));
+
   arr(raw.ideas).forEach((x, i) => {
     seeId(x?.id, `ideas[${i}]`);
+    need(x?.package === null || x?.package === undefined || pkgIds.has(x.package), `ideas[${i}].package must be a package id or null`);
     enumOf(x?.kind, KINDS, `ideas[${i}].kind`);
     need(x?.city === null || x?.city === undefined || cities.has(x.city), `ideas[${i}].city must be a city id or null`);
     person(x?.by, `ideas[${i}].by`, false);

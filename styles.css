@@ -813,6 +813,39 @@ button.day-sleep:hover { border-color: color-mix(in srgb, var(--teal) 50%, trans
   }
 }
 
+/* Packages: nearby ideas grouped, with a rough time for the lot. */
+.pkgs { display: grid; gap: 16px; margin: 6px 0 30px; }
+.pkgs > .section-head { margin-bottom: 0; }
+.pkg {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 18px;
+  border-radius: 6px;
+  border: 1px solid var(--paper-edge);
+  border-left: 3px solid color-mix(in srgb, var(--pink-fill) 55%, transparent);
+  background: color-mix(in srgb, var(--pink-fill) 4%, var(--paper-solid));
+  scroll-margin-top: 80px;
+}
+.pkg-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; }
+.pkg-name { font: 500 23px/1.25 var(--serif); overflow-wrap: anywhere; }
+.pkg-time { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 500; color: var(--teal); }
+.pkg-time .icon { width: 14px; height: 14px; }
+.pkg-fixed { font-size: 14px; color: var(--ink); overflow-wrap: anywhere; }
+.pkg-line { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 8px; align-items: baseline; font-size: 14px; }
+.pkg-label { font: 500 10.5px/1.6 var(--sans); letter-spacing: 0.2em; text-transform: uppercase; color: var(--ink-2); }
+.pkg-stops { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.pkg-stops li { display: inline-flex; align-items: center; gap: 5px; overflow-wrap: anywhere; }
+.pkg-stops .icon { flex: none; width: 14px; height: 14px; color: var(--pink); }
+.pkg-stops .badge { margin-left: 2px; }
+.pkg-pairs { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; color: var(--ink-2); overflow-wrap: anywhere; }
+.pkg-pairs a { color: var(--ink); font-weight: 500; }
+.pkg .idea-list { margin-top: 6px; }
+.pkg .idea { background: var(--paper); }
+.pkg-rest { margin: 8px 0 14px; }
+@media (max-width: 959px) { .pkg { padding: 14px 12px; } .pkg-line { grid-template-columns: 64px minmax(0, 1fr); } }
+.food-pkg { font-size: 12.5px; font-weight: 500; color: var(--teal); }
+
 @media (min-width: 960px) {
   .idea-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 }

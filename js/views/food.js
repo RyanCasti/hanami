@@ -6,7 +6,8 @@ import { todayIso, formatDay, formatShort } from '../dates.js';
 import { cityOf, MEALS } from '../model.js';
 import { safeUrl, hostLabel, newId } from '../safe.js';
 import { linkChip } from './days.js';
-import { pinSheet, heartButton, plannedFor, cityRail } from './ideas.js';
+import { pinSheet, heartButton, plannedFor, cityRail, packageChips, packageField } from './ideas.js';
+import { packageOf } from '../packages.js';
 import { isFood, bookWhen, foodOrder, foodSummary, bookingQueue, reorder, targetsOf, mustGoList, bookedDates, mealsOf, mealsText, MEAL_LABELS, notesFor } from '../journal.js';
 import { noteCard } from './stays.js';
 import { whenBadge, mapLink } from './meals.js';
@@ -41,6 +42,7 @@ const foodSheet = (ctx, idea = null) => {
       const whenField = field('When to book', bookOn, 'The day to book: when bookings open, or your own deadline');
       const opens = h('input', { class: 'input', value: idea?.bookOpens || '', maxLength: 160, placeholder: 'Sat 16 Jan, 9:00 JST (11:00 Sydney) on TableCheck', autocomplete: 'off' });
       const opensField = field('Bookings open', opens, 'One line for the Booked & must-go list: when and where seats open');
+      const pkg = packageChips(trip, idea);
       const mustGo = toggleChips({ label: 'Must-go', values: idea?.mustGo ? ['must'] : [], options: [{ value: 'must', label: 'Must-go' }] });
       const plan = h('textarea', { class: 'input', maxLength: 600, placeholder: 'Opens Tue 1 Dec, 4:00pm Sydney on omakase.in. Lunch or dinner, main counter' });
       plan.value = idea?.bookPlan || '';
@@ -90,6 +92,7 @@ const foodSheet = (ctx, idea = null) => {
           mustGo: mustGo.value.includes('must'),
           bookPlan: plan.value.trim(),
           targets: [...targetRows.children].map((r) => r.read()).filter(Boolean),
+          ...(pkg && { package: pkg.value }),
         };
         if (done) return;
         done = true;
@@ -106,6 +109,7 @@ const foodSheet = (ctx, idea = null) => {
         field('Other link', link, 'Instagram, Tabelog, the restaurant site'),
         h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'City'), city),
         field('Opening hours', hours, 'As you would write it, with closed days'),
+        pkg && packageField(pkg),
         h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Good for'), meals, h('span', { class: 'field-hint' }, 'Pick any that fit')),
         h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Booking'), booking),
         h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Must-go'), mustGo, h('span', { class: 'field-hint' }, 'Shows it in Booked & must-go at the top, even before it is booked')),
@@ -152,6 +156,7 @@ const foodRow = (ctx, idea, today) => {
   return h('tr', { class: 'food-row' },
     h('td', { class: 'food-place' },
       h('h3', { class: 'idea-title' }, idea.title || 'Untitled', idea.mustGo === true && h('span', { class: 'must-tag' }, 'Must-go')),
+      packageOf(trip, idea) && h('p', { class: 'food-pkg' }, `${packageOf(trip, idea).name} package`),
       idea.note && h('p', { class: 'idea-note food-note' }, idea.note),
       h('div', { class: 'food-links' }, map, linkChip(idea.url)),
       planned.length > 0 && h('p', { class: 'idea-pinned' }, `Planned for ${planned.join(' and ')}`)),
