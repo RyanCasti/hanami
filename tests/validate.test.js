@@ -161,3 +161,12 @@ test('packages: ids unique, ideas and pairs point at real packages', () => {
   assert.match(out, /packages\[0\]\.pairs\[0\]/);
   assert.match(out, /duplicate id "idea-a"/);
 });
+
+test('packages: day, hours, slot and rules are checked', () => {
+  const t = good();
+  t.packages = [{ id: 'pkg-a', name: 'East', day: '2031-03-01', hours: [2, 3], slot: 'morning', full: false, closed: [{ days: ['sun'] }], onlyOn: [{ dates: ['2031-03-01'] }] }];
+  assert.deepEqual(validateTrip(t), []);
+  Object.assign(t.packages[0], { day: '2040-01-01', hours: [2], slot: 'noon', closed: [{ days: ['sunday'] }], onlyOn: [{ dates: ['soon'] }] });
+  const out = validateTrip(t).join('\n');
+  for (const k of ['day', 'hours', 'slot', 'closed', 'onlyOn']) assert.match(out, new RegExp(`packages\\[0\\]\\.${k}`));
+});

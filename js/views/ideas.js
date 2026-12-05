@@ -1,12 +1,17 @@
-import { h, add, clear } from '../dom.js';
+import { h, add, clear, jumpTo } from '../dom.js';
 import { icon } from '../icons.js';
 import { openSheet, field, choiceChips, confirmSheet } from '../sheet.js';
-import { formatDay, todayIso } from '../dates.js';
-import { cityOf, personName, KINDS, SLOTS, MEALS, MEAL_SLOT } from '../model.js';
-import { safeUrl, hostLabel, linkKind, newId } from '../safe.js';
+import { formatDay, formatShort, weekdayShort, todayIso } from '../dates.js';
+import { cityOf, personName, stayFor, KINDS, SLOTS, MEALS, MEAL_SLOT } from '../model.js';
+import { safeUrl, hostLabel, linkKind, newId, safeStorage } from '../safe.js';
 import { linkChip, SLOT_INFO } from './days.js';
 import { ideaFilters, isFood, mealsOf, MEAL_LABELS } from '../journal.js';
-import { packagesOf, packageOf, packageIdeas, pairsFor } from '../packages.js';
+import {
+  packagesOf, packageOf, packageIdeas, pairsFor, allPackages, assignmentOf, packagesOn, unplaced, hoursText,
+  dayLoad, checkPlacement, dayWarnings, dayFixed, offDayStops, draftChanges,
+} from '../packages.js';
+import { foodSheet } from './food.js';
+import { mapLink } from './meals.js';
 
 const KIND_INFO = {
   food: { label: 'Food', icon: 'bowl' },
@@ -18,7 +23,6 @@ const KIND_INFO = {
 };
 const LINK_ICON = { instagram: 'instagram', maps: 'pin' };
 
-let filter = 'all';
 let bloomId = null;
 
 
@@ -64,7 +68,6 @@ const ideaSheet = (ctx, idea = null) => {
         close();
         if (idea) await ctx.commit({ type: 'editIdea', id: idea.id, fields });
         else {
-          filter = 'all';
           await ctx.commit({ type: 'addIdea', idea: { id: newIdeaId, ...fields } });
         }
       };
@@ -176,66 +179,274 @@ const ideaItem = (ctx, idea) => {
         !ctx.readOnly && h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Edit or delete', on: { click: () => ideaSheet(ctx, idea) } }, icon('edit', 20)))));
 };
 
-// One package: its rough time, what's fixed, the food and extras in it, what it pairs with,
-// then its idea cards.
-const packageSection = (ctx, pkg, cards) => {
+/* ---------- the board: packages pencilled onto days ---------- */
+
+// Moves go into a draft on this phone first, so you can try things. Keep saves it for both of you.
+const DRAFT_KEY = 'hanami:pkg-draft';
+let draft = (() => {
+  try {
+    const v = JSON.parse(safeStorage.get(DRAFT_KEY) || 'null');
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : null;
+  } catch {
+    return null;
+  }
+})();
+let redraw = () => {};
+const saveDraft = () => (draft ? safeStorage.set(DRAFT_KEY, JSON.stringify(draft)) : safeStorage.remove(DRAFT_KEY));
+const assignNow = (trip) => ({ ...assignmentOf(trip), ...(draft || {}) });
+
+const moveTo = (trip, pkg, date) => {
+  draft = { ...(draft || {}), [pkg.id]: date };
+  if (!draftChanges(trip, draft).length) draft = null;
+  saveDraft();
+  redraw();
+};
+
+const dayLabel = (iso) => `${weekdayShort(iso)} ${formatShort(iso)}`;
+
+const STATUS = { booked: 'Booked', 'to-book': 'To book', 'walk-in': 'Walk-in' };
+const statusBadge = (idea) => {
+  const s = idea.booking;
+  if (!STATUS[s] || (s === 'walk-in' && !isFood(idea))) return null;
+  return h('span', { class: `badge${s === 'booked' ? ' booked' : s === 'to-book' ? ' tbc' : ''}` }, STATUS[s]);
+};
+
+const moveSheet = (ctx, pkg) => {
   const { trip } = ctx;
-  const food = packageIdeas(trip, pkg).filter(isFood);
+  const assign = assignNow(trip);
+  openSheet({
+    title: `Move ${pkg.name}`,
+    build: (body, close) => {
+      const choose = (date) => {
+        close();
+        moveTo(trip, pkg, date);
+      };
+      add(body,
+        h('p', { class: 'sheet-text' }, 'Pick a day to see how it fits. Nothing changes for either of you until you tap Keep.'),
+        h('ul', { class: 'move-days' }, trip.days.map((d) => {
+          const { warn, good } = checkPlacement(trip, pkg, d.date, assign);
+          const here = assign[pkg.id] === d.date;
+          return h('li', {},
+            h('button', {
+              type: 'button',
+              class: `move-day${here ? ' is-here' : ''}${warn.length ? ' has-warn' : good.length ? ' has-good' : ''}`,
+              'aria-current': here ? 'true' : null,
+              on: { click: () => choose(d.date) },
+            },
+            h('span', { class: 'move-date' }, h('strong', {}, dayLabel(d.date)), h('span', {}, cityOf(trip, d.city)?.name || ''), here && h('em', {}, 'Here now')),
+            (warn.length > 0 || good.length > 0) && h('span', { class: 'move-notes' },
+              good.map((g) => h('span', { class: 'move-good' }, icon('check', 14), g)),
+              warn.map((w) => h('span', { class: 'move-warn' }, '⚠ ', w)))));
+        })),
+        h('div', { class: 'sheet-actions' },
+          assign[pkg.id] && h('button', { type: 'button', class: 'btn', on: { click: () => choose(null) } }, 'Take it off the board'),
+          h('button', { type: 'button', class: 'btn', on: { click: () => { close(); jumpTo(`pkg-${pkg.id}`); } } }, 'See the package')),
+      );
+    },
+  });
+};
+
+const pkgChip = (ctx, pkg, moved) => {
+  const label = [h('span', { class: 'bd-chip-name' }, pkg.name), hoursText(pkg) && h('span', { class: 'bd-chip-hrs' }, hoursText(pkg))];
+  const cls = `bd-chip${moved ? ' is-moved' : ''}`;
+  if (ctx.readOnly) return h('span', { class: cls }, label);
+  return h('button', { type: 'button', class: cls, 'aria-label': `${pkg.name}: move it`, on: { click: () => moveSheet(ctx, pkg) } }, label);
+};
+
+const draftBanner = (ctx) => {
+  const { trip } = ctx;
+  const changes = draft ? draftChanges(trip, draft) : [];
+  if (!changes.length) {
+    return h('p', { class: 'bd-hint' }, ctx.readOnly ? 'Each package is a group of nearby places. Here is where they sit.' : 'Tap a package to try it on another day. Moves stay on this phone until you tap Keep.');
+  }
+  return h('div', { class: 'bd-draft', role: 'status' },
+    h('strong', {}, `Trying ${changes.length} ${changes.length === 1 ? 'change' : 'changes'}`),
+    h('ul', {}, changes.map((c) => h('li', {}, `${c.pkg.name}: ${c.from ? dayLabel(c.from) : 'not on a day'} → ${c.to ? dayLabel(c.to) : 'off the board'}`))),
+    h('div', { class: 'bd-draft-actions' },
+      h('button', { type: 'button', class: 'btn', on: { click: () => { draft = null; saveDraft(); redraw(); } } }, 'Discard'),
+      h('button', {
+        type: 'button',
+        class: 'btn primary',
+        on: {
+          click: async () => {
+            const days = Object.fromEntries(changes.map((c) => [c.pkg.id, c.to]));
+            draft = null;
+            saveDraft();
+            await ctx.commit({ type: 'setPackageDays', days });
+          },
+        },
+      }, 'Keep for both of us')));
+};
+
+const board = (ctx) => {
+  const { trip } = ctx;
+  const assign = assignNow(trip);
+  const saved = assignmentOf(trip);
+  const tray = unplaced(trip, assign);
+  return h('section', { class: 'bd', id: 'board', 'aria-label': 'Trip board' },
+    h('div', { class: 'section-head' },
+      h('h3', { class: 'section-title small' }, 'Trip board'),
+      h('p', { class: 'section-sub' }, 'Which package is on which day')),
+    draftBanner(ctx),
+    h('ol', { class: 'bd-days' }, trip.days.map((d) => {
+      const pkgs = packagesOn(trip, assign, d.date);
+      const fixed = dayFixed(trip, d);
+      const load = dayLoad(pkgs);
+      const warns = dayWarnings(trip, assign, d.date);
+      const stay = d.sleep ? stayFor(trip, d.sleep, d.date) : null;
+      const changed = pkgs.some((p) => saved[p.id] !== d.date) || allPackages(trip).some((p) => saved[p.id] === d.date && assign[p.id] !== d.date);
+      return h('li', { class: `bd-day${changed ? ' is-changed' : ''}${warns.length ? ' has-warn' : ''}` },
+        h('div', { class: 'bd-date' }, h('span', { class: 'bd-wd' }, weekdayShort(d.date)), h('span', { class: 'bd-dm' }, formatShort(d.date))),
+        h('div', { class: 'bd-body' },
+          h('p', { class: 'bd-where' }, [cityOf(trip, d.city)?.name, stay?.name].filter(Boolean).join(' · ') || d.title),
+          fixed.length > 0 && h('ul', { class: 'bd-fixed' }, fixed.map((f) => h('li', {}, f.time && h('span', { class: 'bd-time' }, f.time), f.text))),
+          pkgs.length > 0
+            ? h('div', { class: 'bd-pkgs' }, pkgs.map((p) => pkgChip(ctx, p, saved[p.id] !== d.date)))
+            : h('p', { class: 'bd-free' }, fixed.length ? 'No packages' : 'Free'),
+          load && h('p', { class: 'bd-load' }, icon('clock', 13), load.text),
+          warns.length > 0 && h('ul', { class: 'bd-warn' }, warns.map((w) => h('li', {}, '⚠ ', w)))));
+    })),
+    h('div', { class: 'bd-tray' },
+      h('span', { class: 'pkg-label' }, 'Not on a day yet'),
+      tray.length
+        ? h('div', { class: 'bd-pkgs' }, tray.map((p) => pkgChip(ctx, p, saved[p.id] !== null)))
+        : h('span', { class: 'bd-free' }, 'Everything is on a day')));
+};
+
+/* ---------- package cards ---------- */
+
+const addStopSheet = (ctx, pkg) => {
+  const { trip } = ctx;
+  const order = (i) => (isFood(i) ? (i.booking === 'walk-in' ? 0 : i.booking === 'booked' ? 2 : 1) : 3);
+  const loose = trip.ideas
+    .filter((i) => !packageOf(trip, i) && (!pkg.city || !i.city || i.city === pkg.city))
+    .sort((a, b) => order(a) - order(b));
+  openSheet({
+    title: `Add to ${pkg.name}`,
+    build: (body, close) => {
+      add(body,
+        h('p', { class: 'sheet-text' }, loose.length ? 'Ideas and food not in a package yet. Walk-ins first.' : 'Everything here is already in a package. Add a new idea or place to eat first.'),
+        loose.length > 0 && h('ul', { class: 'add-stops' }, loose.map((i) => h('li', {},
+          h('button', {
+            type: 'button',
+            class: 'add-stop',
+            on: { click: () => { close(); ctx.commit({ type: 'editIdea', id: i.id, fields: { package: pkg.id } }); } },
+          },
+          icon(isFood(i) ? 'bowl' : KIND_INFO[i.kind]?.icon || 'sparkle', 16),
+          h('span', { class: 'add-stop-name' }, i.title || 'Untitled'),
+          statusBadge(i) || h('span', { class: 'add-stop-kind' }, KIND_INFO[i.kind]?.label || ''))))));
+    },
+  });
+};
+
+const stopItem = (ctx, idea) => {
+  const { trip } = ctx;
+  const planned = plannedFor(trip, idea);
+  const food = isFood(idea);
+  const text = idea.summary || idea.note;
+  return h('li', { class: 'stop' },
+    h('details', {},
+      h('summary', {},
+        h('span', { class: 'stop-icon', 'aria-hidden': 'true' }, icon(food ? 'bowl' : KIND_INFO[idea.kind]?.icon || 'sparkle', 16)),
+        h('span', { class: 'stop-name' }, idea.title || 'Untitled'),
+        statusBadge(idea)),
+      h('div', { class: 'stop-more' },
+        text && h('p', { class: 'idea-note' }, text),
+        food && idea.hours?.trim() && h('p', { class: 'stop-hours' }, icon('clock', 13), idea.hours.trim()),
+        h('div', { class: 'food-links' }, food && mapLink(trip, idea), linkChip(idea.url)),
+        planned.length > 0 && h('p', { class: 'idea-pinned' }, `In the Days tab: ${planned.join(' and ')}`),
+        h('div', { class: 'idea-actions' },
+          heartButton(ctx, idea),
+          !ctx.readOnly && h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Plan it for a day', on: { click: () => pinSheet(ctx, idea) } }, icon('calendarPin', 20)),
+          !ctx.readOnly && h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Edit or delete', on: { click: () => (food ? foodSheet(ctx, idea) : ideaSheet(ctx, idea)) } }, icon('edit', 20)),
+          !ctx.readOnly && h('button', { type: 'button', class: 'stop-out', on: { click: () => ctx.commit({ type: 'editIdea', id: idea.id, fields: { package: null } }) } }, 'Take out of package')))));
+};
+
+const packageCard = (ctx, pkg, assign) => {
+  const { trip } = ctx;
+  const saved = assignmentOf(trip)[pkg.id];
+  const date = assign[pkg.id];
+  const stops = packageIdeas(trip, pkg);
   const also = (Array.isArray(pkg.also) ? pkg.also : []).filter((a) => typeof a === 'string' && a.trim());
   const pairs = pairsFor(trip, pkg);
+  const fit = date ? checkPlacement(trip, pkg, date, assign) : { warn: [], good: [] };
+  const off = saved && saved === date ? offDayStops(trip, pkg, saved) : [];
+  const loosePlans = !date ? offDayStops(trip, pkg, null) : [];
+  const dayBtn = h(ctx.readOnly ? 'span' : 'button', {
+    type: ctx.readOnly ? null : 'button',
+    class: `pkg-day${date ? '' : ' is-unset'}${date !== saved ? ' is-moved' : ''}`,
+    on: ctx.readOnly ? null : { click: () => moveSheet(ctx, pkg) },
+  }, icon('calendarPin', 15), date ? formatDay(date) : 'Not on a day yet', date !== saved && h('em', {}, ' (trying)'));
   return h('section', { class: 'pkg', id: `pkg-${pkg.id}`, 'aria-label': pkg.name || 'Package' },
     h('div', { class: 'pkg-head' },
       h('h3', { class: 'pkg-name' }, pkg.name || 'Package'),
       pkg.time && h('span', { class: 'pkg-time' }, icon('clock', 14), pkg.time)),
+    h('div', { class: 'pkg-when' }, dayBtn, pkg.best && h('span', { class: 'pkg-best' }, pkg.best)),
     pkg.fixed && h('p', { class: 'pkg-fixed' }, pkg.fixed),
-    food.length > 0 && h('div', { class: 'pkg-line' },
-      h('span', { class: 'pkg-label' }, 'Eat'),
-      h('ul', { class: 'pkg-stops' }, food.map((f) => h('li', {}, icon('bowl', 14), f.title || 'Untitled',
-        f.booking === 'booked' && h('span', { class: 'badge booked' }, 'Booked'))))),
-    also.length > 0 && h('div', { class: 'pkg-line' },
-      h('span', { class: 'pkg-label' }, 'Also'),
-      h('ul', { class: 'pkg-stops' }, also.map((a) => h('li', {}, icon('pin', 14), a)))),
+    (fit.warn.length > 0 || fit.good.length > 0) && h('ul', { class: 'pkg-fit' },
+      fit.good.map((g) => h('li', { class: 'move-good' }, icon('check', 14), g)),
+      fit.warn.map((w) => h('li', { class: 'move-warn' }, '⚠ ', w))),
+    off.map((o) => h('div', { class: 'pkg-off' },
+      h('span', {}, `The Days tab has ${o.items.length === 1 ? '1 of its stops' : `${o.items.length} of its stops`} on ${formatDay(o.date)}.`),
+      !ctx.readOnly && h('button', {
+        type: 'button',
+        class: 'book-add',
+        on: { click: () => ctx.commit({ type: 'movePlans', items: o.items.map((i) => ({ date: o.date, id: i.id })), to: saved }) },
+      }, `Move ${o.items.length === 1 ? 'it' : 'them'} to ${dayLabel(saved)}`))),
+    loosePlans.length > 0 && h('p', { class: 'pkg-off' }, `The Days tab has stops from it on ${loosePlans.map((o) => formatDay(o.date)).join(' and ')}.`),
+    h('ul', { class: 'stops' },
+      stops.map((i) => stopItem(ctx, i)),
+      also.map((a) => h('li', { class: 'stop stop-also' }, h('span', { class: 'stop-icon', 'aria-hidden': 'true' }, icon('pin', 16)), h('span', { class: 'stop-name' }, a)))),
+    !ctx.readOnly && h('button', { type: 'button', class: 'book-add pkg-add', on: { click: () => addStopSheet(ctx, pkg) } }, icon('plus', 16), 'Add a stop'),
     (pairs.length > 0 || pkg.pairsNote) && h('div', { class: 'pkg-line' },
       h('span', { class: 'pkg-label' }, 'Pairs with'),
       h('ul', { class: 'pkg-pairs' },
-        pairs.map((p) => h('li', {}, h('a', { href: `#pkg-${p.id}` }, p.name), p.text && ` — ${p.text}`)),
-        pkg.pairsNote && h('li', {}, pkg.pairsNote))),
-    cards.length > 0 && h('ul', { class: 'idea-list' }, cards.map((i) => ideaItem(ctx, i))));
+        pairs.map((p) => h('li', {}, h('a', { href: `#pkg-${p.id}`, on: { click: (e) => { e.preventDefault(); jumpTo(`pkg-${p.id}`); } } }, p.name), p.text && ` — ${p.text}`)),
+        pkg.pairsNote && h('li', {}, pkg.pairsNote))));
 };
 
 export const render = ({ main: root, rail }, ctx) => {
   const { trip } = ctx;
-  const pool = trip.ideas.filter((i) => !isFood(i));
-  if (filter !== 'all' && !trip.cities.some((c) => c.id === filter)) filter = 'all';
   const draw = () => {
     clear(root);
     clear(rail);
-    const shown = pool.filter((i) => filter === 'all' || i.city === filter).slice().reverse();
-    const pkgs = packagesOf(trip, filter);
-    const loose = shown.filter((i) => !packageOf(trip, i));
-    add(rail, cityRail(trip, pool, filter, (value) => {
-      filter = value;
-      draw();
-      [...rail.querySelectorAll('.rail-filter')].find((b) => b.dataset.filter === value)?.focus();
-    }));
+    const assign = assignNow(trip);
+    const pkgs = allPackages(trip);
+    const loose = trip.ideas.filter((i) => !isFood(i) && !packageOf(trip, i)).slice().reverse();
+    const cities = trip.cities.filter((c) => pkgs.some((p) => p.city === c.id));
+    const sortByDay = (a, b) => (assign[a.id] || '9999').localeCompare(assign[b.id] || '9999');
+    add(rail, h('div', { class: 'rail-group', role: 'group', 'aria-label': 'Jump to' },
+      h('span', { class: 'rail-label' }, 'Jump to'),
+      h('button', { type: 'button', class: 'rail-item rail-filter', on: { click: () => jumpTo('board') } }, h('span', {}, 'Trip board')),
+      pkgs.slice().sort(sortByDay).map((p) => h('button', { type: 'button', class: 'rail-item rail-filter', on: { click: () => jumpTo(`pkg-${p.id}`) } },
+        h('span', {}, p.name), h('span', { class: 'rail-note' }, assign[p.id] ? formatShort(assign[p.id]) : '–'))),
+      loose.length > 0 && h('button', { type: 'button', class: 'rail-item rail-filter', on: { click: () => jumpTo('ideas-other') } }, h('span', {}, 'Other ideas'), h('span', { class: 'rail-note' }, String(loose.length)))));
     add(root,
       h('div', { class: 'section-head' },
         h('h2', { class: 'section-title' }, 'Ideas'),
-        h('p', { class: 'section-sub' }, `${pool.length} saved`)),
-      !ctx.readOnly && h('button', { type: 'button', class: 'add-wide', on: { click: () => ideaSheet(ctx) } }, icon('plus'), 'Add an idea'),
-      pkgs.length > 0 && h('div', { class: 'pkgs' },
+        h('p', { class: 'section-sub' }, `${pkgs.length} packages · ${trip.ideas.filter((i) => !isFood(i)).length} ideas`)),
+      board(ctx),
+      cities.map((c) => h('div', { class: 'pkgs' },
         h('div', { class: 'section-head' },
-          h('h3', { class: 'section-title small' }, 'Packages'),
-          h('p', { class: 'section-sub' }, 'Nearby places to do together, with rough times')),
-        pkgs.map((p) => packageSection(ctx, p, shown.filter((i) => i.package === p.id)))),
-      pkgs.length > 0 && loose.length > 0 && h('h3', { class: 'section-title small pkg-rest' }, 'Not in a package'),
+          h('h3', { class: 'section-title small' }, `${c.name} packages`),
+          h('p', { class: 'section-sub' }, 'Nearby places to do together')),
+        pkgs.filter((p) => p.city === c.id).sort(sortByDay).map((p) => packageCard(ctx, p, assign)))),
+      pkgs.some((p) => !p.city) && h('div', { class: 'pkgs' }, pkgs.filter((p) => !p.city).map((p) => packageCard(ctx, p, assign))),
+      h('div', { class: 'section-head pkg-rest', id: 'ideas-other' },
+        h('h3', { class: 'section-title small' }, 'Other ideas'),
+        h('p', { class: 'section-sub' }, 'Not in a package yet')),
+      !ctx.readOnly && h('button', { type: 'button', class: 'add-wide', on: { click: () => ideaSheet(ctx) } }, icon('plus'), 'Add an idea'),
       loose.length
-        ? h('ul', { class: 'idea-list' }, loose.map((i) => ideaItem(ctx, i)))
-        : !pkgs.length && h('div', { class: 'empty' },
-          h('strong', {}, filter === 'all' ? 'No ideas yet' : `No ${cityOf(trip, filter)?.name || ''} ideas yet`),
-          'Paste an Instagram post, a Maps pin or any link you want to try. Food goes in the Food tab.'),
+        ? trip.cities.concat([{ id: null, name: 'Anywhere' }]).map((c) => {
+          const here = loose.filter((i) => (i.city || null) === c.id);
+          return here.length > 0 && h('div', { class: 'ideas-city' },
+            h('h4', { class: 'ideas-city-name' }, c.name),
+            h('ul', { class: 'idea-list' }, here.map((i) => ideaItem(ctx, i))));
+        })
+        : h('div', { class: 'empty' }, h('strong', {}, 'Everything is in a package'), 'New ideas land here until you add them to one.'),
     );
   };
+  redraw = draw;
   draw();
 };
 

@@ -172,3 +172,24 @@ test('setBookOrder ranks food places 1, 2, 3 and clears the rank of the rest', (
   assert.equal(out.message, 'Ben: took "F1" out of the booking order');
   assert.equal(applyOp(out.trip, { type: 'setBookOrder', ids: ['f3'] }, 'p1').changed, false);
 });
+
+test('setPackageDays pencils packages onto trip days and ignores unknown dates', () => {
+  const t = { ...fixture(), packages: [{ id: 'pa', name: 'East', day: null }, { id: 'pb', name: 'West', day: '2031-03-01' }] };
+  const one = applyOp(t, { type: 'setPackageDays', days: { pa: '2031-03-02' } }, 'p1');
+  assert.equal(one.trip.packages[0].day, '2031-03-02');
+  assert.match(one.message, /pencilled "East" in for/);
+  const two = applyOp(one.trip, { type: 'setPackageDays', days: { pa: null, pb: '2031-03-02' } }, 'p1');
+  assert.deepEqual(two.trip.packages.map((p) => p.day), [null, '2031-03-02']);
+  assert.match(two.message, /moved 2 packages/);
+  assert.equal(applyOp(two.trip, { type: 'setPackageDays', days: { pb: '2031-03-02' } }, 'p1').changed, false);
+  assert.equal(applyOp(two.trip, { type: 'setPackageDays', days: { pb: '2040-01-01' } }, 'p1').trip.packages[1].day, null);
+});
+
+test('movePlans moves plan items between days', () => {
+  const t = fixture();
+  t.days[0].plan = [{ id: 'x', slot: 'morning', text: 'Cafe' }, { id: 'y', slot: 'evening', text: 'Bar' }];
+  const r = applyOp(t, { type: 'movePlans', items: [{ date: '2031-03-01', id: 'x' }], to: '2031-03-02' }, 'p1');
+  assert.deepEqual(r.trip.days.map((d) => d.plan.map((p) => p.id)), [['y'], ['x']]);
+  assert.match(r.message, /moved 1 plan item/);
+  assert.equal(applyOp(t, { type: 'movePlans', items: [{ date: '2031-03-01', id: 'nope' }], to: '2031-03-02' }, 'p1').changed, false);
+});

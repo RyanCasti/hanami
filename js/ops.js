@@ -102,6 +102,40 @@ const handlers = {
     stay.status = status;
     return STATUS_VERBS[status](stay.name);
   },
+  // Pencil packages onto days: days is { packageId: 'YYYY-MM-DD' | null }.
+  setPackageDays(t, { days }) {
+    if (!days || typeof days !== 'object' || !Array.isArray(t.packages)) return null;
+    const dates = new Set(t.days.map((d) => d.date));
+    const moved = [];
+    for (const [id, date] of Object.entries(days)) {
+      const pkg = t.packages.find((p) => p && p.id === id);
+      const to = date && dates.has(date) ? date : null;
+      if (!pkg || (pkg.day || null) === to) continue;
+      pkg.day = to;
+      moved.push(pkg);
+    }
+    if (!moved.length) return null;
+    if (moved.length > 1) return `moved ${moved.length} packages on the board`;
+    const m = moved[0];
+    return m.day ? `pencilled "${m.name}" in for ${formatDay(m.day)}` : `took "${m.name}" off the board`;
+  },
+  // Move Days-tab plan items to another day: items is [{ date, id }].
+  movePlans(t, { items, to }) {
+    const target = t.days.find((d) => d.date === to);
+    if (!target || !Array.isArray(items)) return null;
+    let n = 0;
+    for (const { date, id } of items) {
+      if (date === to) continue;
+      const day = t.days.find((d) => d.date === date);
+      const item = day?.plan.find((p) => p.id === id);
+      if (!item) continue;
+      day.plan = day.plan.filter((p) => p.id !== id);
+      target.plan.push(item);
+      n += 1;
+    }
+    if (!n) return null;
+    return `moved ${n} plan ${n === 1 ? 'item' : 'items'} to ${formatDay(to)}`;
+  },
   renamePerson(t, { id, name }) {
     const person = t.people.find((p) => p.id === id);
     const clean = typeof name === 'string' ? name.trim() : '';

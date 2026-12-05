@@ -22,7 +22,7 @@ const BOOKING_INFO = [
 
 let filter = 'all';
 
-const foodSheet = (ctx, idea = null) => {
+export const foodSheet = (ctx, idea = null) => {
   const { trip } = ctx;
   openSheet({
     title: idea ? 'Edit place' : 'Add a place to eat',
