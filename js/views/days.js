@@ -7,6 +7,7 @@ import { safeUrl, hostLabel, linkKind, newId, safeStorage } from '../safe.js';
 import { dayGroups, daySubtitle, isFood } from '../journal.js';
 import { dayFood } from './meals.js';
 import { detailsList } from './stays.js';
+import { assignmentOf, packagesOn, hoursText } from '../packages.js';
 
 export const SLOT_INFO = {
   morning: { label: 'Morning' },
@@ -138,6 +139,17 @@ const sleepLine = (ctx, day, isLast) => {
 // The one ornament: a hairline frame with diamond corners (day card and booked stay only).
 export const frame = () => h('div', { class: 'frame', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('i'));
 
+// The packages pencilled in for this day (from the Ideas tab's Trip board): one line each, linking to the package.
+const dayPackages = (ctx, day) => {
+  const pkgs = packagesOn(ctx.trip, assignmentOf(ctx.trip), day.date);
+  if (!pkgs.length) return null;
+  return h('ul', { class: 'day-pkgs', 'aria-label': 'Packages for this day' }, pkgs.map((p) => h('li', {},
+    h('button', { type: 'button', class: 'day-pkg', on: { click: () => ctx.go('ideas', p.id) } },
+      h('span', { class: 'day-pkg-text' }, h('strong', {}, p.name), p.summary && ` — ${p.summary}`),
+      hoursText(p) && h('span', { class: 'day-pkg-hrs' }, hoursText(p)),
+      h('span', { class: 'day-pkg-go', 'aria-hidden': 'true' }, '→')))));
+};
+
 const dayCard = (ctx, day, n) => {
   const { trip } = ctx;
   const cityName = cityOf(trip, day.city)?.name || day.city || '';
@@ -148,6 +160,7 @@ const dayCard = (ctx, day, n) => {
     h('h2', { class: 'day-date' }, formatFull(day.date)),
     subtitle && h('p', { class: 'day-sub' }, subtitle),
     sleepLine(ctx, day, n === trip.days.length),
+    dayPackages(ctx, day),
     day.travel.length > 0 && h('ol', { class: 'timeline' },
       ...day.travel.map((t) => h('li', {},
         h('span', { class: 'timeline-time' }, t.time || ''),

@@ -405,7 +405,7 @@ const packageCard = (ctx, pkg, assign) => {
         pkg.pairsNote && h('li', {}, pkg.pairsNote))));
 };
 
-export const render = ({ main: root, rail }, ctx) => {
+export const render = ({ main: root, rail }, ctx, { arg } = {}) => {
   const { trip } = ctx;
   const draw = () => {
     clear(root);
@@ -448,6 +448,8 @@ export const render = ({ main: root, rail }, ctx) => {
   };
   redraw = draw;
   draw();
+  // Opened from a day's package link: go straight to that package.
+  if (arg && document.getElementById(`pkg-${arg}`)) requestAnimationFrame(() => document.getElementById(`pkg-${arg}`)?.scrollIntoView({ block: 'start' }));
 };
 
 // The "By city" filter, shared with the Food tab.

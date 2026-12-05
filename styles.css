@@ -608,6 +608,18 @@ textarea.input { min-height: 84px; resize: vertical; line-height: 1.5; }
 .day-eyebrow { font: 500 11.5px/1.4 var(--sans); letter-spacing: 0.32em; text-transform: uppercase; color: var(--pink); }
 .day-date { margin: 10px 0 4px; font: 500 34px/1.1 var(--serif); overflow-wrap: anywhere; }
 .day-sub { font-size: 15px; color: var(--ink-2); overflow-wrap: anywhere; }
+.day-pkgs { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 6px; }
+.day-pkg {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 12px; border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--pink-fill) 40%, transparent);
+  background: color-mix(in srgb, var(--pink-fill) 7%, var(--paper-solid));
+  color: var(--ink-2); font: inherit; font-size: 14px; text-align: left; cursor: pointer;
+}
+.day-pkg:hover { border-color: var(--pink); }
+.day-pkg strong { color: var(--ink); font-weight: 500; }
+.day-pkg-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.day-pkg-hrs { flex: none; font-size: 12.5px; color: var(--teal); }
+.day-pkg-go { flex: none; color: var(--pink); }
 
 .day-sleep {
   display: inline-flex;

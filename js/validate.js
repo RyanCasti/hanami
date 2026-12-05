@@ -65,7 +65,7 @@ export const validateTrip = (raw) => {
     need(x.hours === undefined || x.hours === null || (Array.isArray(x.hours) && x.hours.length === 2 && x.hours.every((n) => typeof n === 'number' && n >= 0)), `${w}.hours must be [min, max] in hours`);
     need(x.full === undefined || typeof x.full === 'boolean', `${w}.full must be true or false`);
     need(x.slot === undefined || x.slot === null || PKG_SLOTS.includes(x.slot), `${w}.slot must be one of ${PKG_SLOTS.join(', ')} or null`);
-    need(x.best === undefined || x.best === null || typeof x.best === 'string', `${w}.best must be text or null`);
+    for (const k of ['best', 'summary']) need(x[k] === undefined || x[k] === null || typeof x[k] === 'string', `${w}.${k} must be text or null`);
     arr(x.closed).forEach((r, j) => need(isObj(r) && Array.isArray(r.days) && r.days.every((d) => WEEKDAY_IDS.includes(d)), `${w}.closed[${j}].days must be a list from ${WEEKDAY_IDS.join(', ')}`));
     arr(x.onlyOn).forEach((r, j) => need(isObj(r) && Array.isArray(r.dates) && r.dates.every((d) => DATE_RE.test(d ?? '')), `${w}.onlyOn[${j}].dates must be a list of YYYY-MM-DD dates`));
   });
