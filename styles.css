@@ -686,6 +686,7 @@ button.day-sleep:hover { border-color: color-mix(in srgb, var(--teal) 50%, trans
 .plan-time:empty + .plan-body { grid-column: 1 / 3; }
 .plan-item > .icon-btn { grid-column: 3; }
 .plan-text { font-size: 14.5px; overflow-wrap: anywhere; }
+.plan-summary { font-size: 13px; color: var(--ink-2); overflow-wrap: anywhere; }
 .plan-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--ink-2); }
 .plan-meta .icon { width: 14px; height: 14px; color: var(--teal); }
 

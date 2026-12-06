@@ -40,6 +40,8 @@ export const validateTrip = (raw) => {
       person(p?.by, `${w}.plan[${j}].by`);
       url(p?.url, `${w}.plan[${j}].url`);
       need(p?.meal === null || p?.meal === undefined || MEALS.includes(p.meal), `${w}.plan[${j}].meal must be one of ${MEALS.join(', ')} or null`);
+      need(p?.details === undefined || (Array.isArray(p.details) && p.details.every((d) => isObj(d) && typeof d.label === 'string')), `${w}.plan[${j}].details must be a list of {label, value}`);
+      arr(p?.details).forEach((d, k) => need(d?.type !== 'link' || String(d.value ?? '').startsWith('https://'), `${w}.plan[${j}].details[${k}] is a link, so its value must start with https://`));
     });
   });
   if (DATE_RE.test(trip.start ?? '')) {

@@ -104,11 +104,15 @@ const addPlanSheet = (ctx, day, slot) => {
   });
 };
 
-// A booked idea (tickets, tours) shows its booking details under the plan, folded away.
-const bookedDetails = (ctx, p) => {
-  const idea = p.ideaId && ctx.trip.ideas.find((i) => i.id === p.ideaId);
-  const list = idea?.booking === 'booked' && detailsList(ctx, idea.details);
-  return list && h('details', { class: 'fold plan-details' }, h('summary', {}, 'Booking details'), list);
+const listOf = (x) => (Array.isArray(x) ? x : []);
+const ideaOf = (ctx, p) => (p.ideaId && ctx.trip.ideas.find((i) => i.id === p.ideaId)) || null;
+
+// The linked idea's details (tickets, tours), then the plan's own, folded away so the day stays short.
+const planDetails = (ctx, p) => {
+  const idea = ideaOf(ctx, p);
+  const list = detailsList(ctx, [...listOf(idea?.details), ...listOf(p.details)]);
+  const label = idea?.booking === 'booked' ? 'Booking details' : 'Details';
+  return list && h('details', { class: 'fold plan-details' }, h('summary', {}, label), list);
 };
 
 const planItem = (ctx, day, p) =>
@@ -116,11 +120,12 @@ const planItem = (ctx, day, p) =>
     h('span', { class: 'plan-time' }, p.time || ''),
     h('div', { class: 'plan-body' },
       h('p', { class: 'plan-text' }, p.text),
+      ideaOf(ctx, p)?.summary?.trim() && h('p', { class: 'plan-summary' }, ideaOf(ctx, p).summary.trim()),
       h('div', { class: 'plan-meta' },
         linkChip(p.url),
         p.ideaId && h('span', {}, icon('leaf', 14), ' From ideas'),
         h('span', {}, personName(ctx.trip, p.by))),
-      bookedDetails(ctx, p)),
+      planDetails(ctx, p)),
     !ctx.readOnly && h('button', {
       type: 'button',
       class: 'icon-btn small',

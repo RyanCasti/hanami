@@ -9,6 +9,8 @@ import { linkChip } from './days.js';
 import { detailsList } from './stays.js';
 import { mealChoices, foodMapUrl, bookWhen, cityName } from '../journal.js';
 
+const listOf = (x) => (Array.isArray(x) ? x : []);
+
 const BADGE = { overdue: 'overdue', soon: 'tbc', done: 'booked', todo: '', set: '' };
 
 // The booking pill a food place shows: Booked, Book 5 Dec, Book now. Nothing for walk-ins or unknowns.
@@ -86,7 +88,8 @@ export const foodCard = (ctx, day, { plan, idea }, today) => {
   const name = place.title || plan.text || 'Food';
   const hours = idea?.hours?.trim() && idea.booking !== 'booked' && h('p', { class: 'meal-hours' }, icon('clock', 14), idea.hours.trim());
   const links = [mapLink(trip, place, true), idea && idea.url !== plan.url ? linkChip(idea.url) : linkChip(plan.url)].filter(Boolean);
-  const details = idea?.booking === 'booked' && detailsList(ctx, idea.details);
+  // Details show whether or not it's booked: the idea's own, then any for this day's plan.
+  const details = detailsList(ctx, [...listOf(idea?.details), ...listOf(plan.details)]);
   const hasMore = Boolean(hours || links.length || details);
   const key = plan.id || name;
   const open = hasMore && openCards.has(key);
