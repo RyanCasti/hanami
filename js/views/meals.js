@@ -97,12 +97,16 @@ export const foodCard = (ctx, day, { plan, idea }, today) => {
     hours,
     links.length > 0 && h('div', { class: 'meal-meta' }, ...links),
     details);
+  // A short reminder pill such as "Get ticket": the plan's own tag, else the place's.
+  const tagText = [plan.tag, idea?.tag].find((t) => typeof t === 'string' && t.trim())?.trim();
+  const tag = tagText && h('span', { class: 'badge tbc' }, tagText);
+  const badge = idea && whenBadge(idea, today);
   const head = [
     h('span', { class: 'meal-name' }, name),
     idea?.summary?.trim() && h('span', { class: 'meal-summary' }, idea.summary.trim()),
-    (plan.time || (idea && whenBadge(idea, today))) && h('span', { class: 'meal-meta' },
+    (plan.time || badge || tag) && h('span', { class: 'meal-meta' },
       plan.time && h('span', { class: 'meal-time' }, icon('clock', 14), plan.time),
-      idea && whenBadge(idea, today)),
+      badge, tag),
   ];
   const toggle = hasMore
     ? h('button', {
