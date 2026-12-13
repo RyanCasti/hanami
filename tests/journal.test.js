@@ -4,7 +4,7 @@ import { normalize } from '../js/model.js';
 import { TODO_GROUPS } from '../js/model.js';
 import {
   titleWords, datesLine, dayGroups, daySubtitle, ideaFilters,
-  foodMapUrl, bookWhen, foodOrder, foodSummary, reorder, targetsOf, bookedDates, bookedFood, foodRanking, mergeOrder, bookSoon, ratingOf, ratingText, dayMeals, mealChoices, mealsText,
+  foodMapUrl, bookWhen, foodOrder, foodSummary, reorder, targetsOf, bookedDates, bookedFood, foodRanking, mergeOrder, moveToRank, bookSoon, ratingOf, ratingText, dayMeals, mealChoices, mealsText,
   TODO_LABELS, todoSummary, stayGroupLabel, stayIndex, stayMapUrl, notesFor, stayTimeline,
 } from '../js/journal.js';
 
@@ -275,6 +275,14 @@ test('bookedFood: booked places by their booked date, undated last', () => {
 test('mergeOrder puts a filtered drag back into the full order, leaving hidden places where they were', () => {
   assert.deepEqual(mergeOrder(['a', 'b', 'c', 'd', 'e'], ['d', 'b']), ['a', 'd', 'c', 'b', 'e']);
   assert.deepEqual(mergeOrder(['a', 'b', 'c'], ['c', 'b', 'a']), ['c', 'b', 'a']);
+});
+
+test('moveToRank puts a place at a typed number and shifts the rest down', () => {
+  const ids = ['a', 'b', 'c', 'd'];
+  assert.deepEqual(moveToRank(ids, 'd', 2), ['a', 'd', 'b', 'c']);
+  assert.deepEqual(moveToRank(ids, 'a', 3), ['b', 'c', 'a', 'd']);
+  assert.deepEqual(moveToRank(ids, 'b', 99), ['a', 'c', 'd', 'b']);
+  assert.deepEqual(moveToRank(ids, 'c', 0), ['c', 'a', 'b', 'd']);
 });
 
 test('bookSoon: places to book whose day is here or within two weeks', () => {

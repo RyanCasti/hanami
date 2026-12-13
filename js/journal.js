@@ -241,6 +241,14 @@ export const reorder = (ids, id, move) => {
   return out;
 };
 
+// The ranked ids with one place moved to number n (1 = top); the places from there down shift one down.
+export const moveToRank = (ids, id, n) => {
+  const out = ids.filter((x) => x !== id);
+  const at = Math.max(0, Math.min(out.length, Math.round(Number(n) || 1) - 1));
+  out.splice(at, 0, id);
+  return out;
+};
+
 // Places to book whose booking day is here or within two weeks, soonest first.
 export const bookSoon = (list, today) => list
   .filter((i) => bookingOf(i) === 'to-book' && ['overdue', 'soon'].includes(bookWhen(i, today).tone))

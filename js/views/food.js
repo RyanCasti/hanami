@@ -11,7 +11,7 @@ import { pinSheet, heartButton, plannedFor, cityRail, packageChips, packageField
 import { packageOf } from '../packages.js';
 import {
   isFood, bookWhen, foodSummary, targetsOf, bookedDates, mealsOf, mealsText, MEAL_LABELS, notesFor,
-  bookedFood, foodRanking, mergeOrder, reorder, bookSoon, ratingOf, ratingText,
+  bookedFood, foodRanking, mergeOrder, reorder, moveToRank, bookSoon, ratingOf, ratingText,
 } from '../journal.js';
 import { noteCard, detailsList } from './stays.js';
 import { whenBadge, mapLink } from './meals.js';
@@ -269,8 +269,51 @@ export const foodSheet = (ctx, idea = null) => {
 
 /* ---------- one place ---------- */
 
-const photoTile = (ctx, idea, n) => {
-  const tile = h('div', { class: 'food-photo' }, icon('bowl', 24), n > 0 && h('span', { class: 'fcard-rank', 'aria-label': `Number ${n}` }, String(n)));
+// The number on the photo. In the ranking, tap it and type a new number: the place moves there
+// and the ones from that number down shift one down.
+const rankBadge = (ctx, idea, n, opts) => {
+  if (!(n > 0)) return null;
+  if (!opts.sortable || ctx.readOnly) return h('span', { class: 'fcard-rank', 'aria-label': `Number ${n}` }, String(n));
+  const badge = h('button', {
+    type: 'button',
+    class: 'fcard-rank',
+    'aria-label': `Number ${n}. Tap to type a new number`,
+    on: {
+      click: () => {
+        let done = false;
+        const input = h('input', {
+          class: 'fcard-rank-input',
+          type: 'number',
+          inputMode: 'numeric',
+          min: 1,
+          max: opts.ids.length,
+          value: n,
+          'aria-label': `New number for ${idea.title} (1 to ${opts.ids.length})`,
+        });
+        const finish = (save) => {
+          if (done) return;
+          done = true;
+          const to = Math.round(Number(input.value));
+          if (save && to >= 1 && to !== n) {
+            ctx.commit({ type: 'setFoodRank', ids: moveToRank(opts.ids, idea.id, to), moved: idea.id });
+          } else input.replaceWith(badge);
+        };
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') finish(true);
+          if (e.key === 'Escape') finish(false);
+        });
+        input.addEventListener('blur', () => finish(true));
+        badge.replaceWith(input);
+        input.focus();
+        input.select();
+      },
+    },
+  }, String(n));
+  return badge;
+};
+
+const photoTile = (ctx, idea, n, opts) => {
+  const tile = h('div', { class: 'food-photo' }, icon('bowl', 24), rankBadge(ctx, idea, n, opts));
   if (idea.photo) {
     ctx.photoSrc(idea.photo).then((src) => {
       if (!src) return;
@@ -280,13 +323,14 @@ const photoTile = (ctx, idea, n) => {
   return tile;
 };
 
-const ratings = (idea) => {
+// Always shown on the card: both ratings ('–' when not added yet) and a Google Maps link.
+const ratings = (ctx, idea) => {
   const g = ratingOf(idea.google);
   const t = ratingOf(idea.tabelog);
-  if (g === null && t === null) return null;
   return h('p', { class: 'food-ratings' },
-    g !== null && h('span', { class: `rating${g >= 4.3 ? ' high' : ''}`, title: 'Google rating' }, h('b', {}, `★ ${g.toFixed(1)}`), ' Google'),
-    t !== null && h('span', { class: `rating${t >= 3.5 ? ' high' : ''}`, title: 'Tabelog rating' }, h('b', {}, t.toFixed(2)), ' Tabelog'));
+    h('span', { class: `rating${g !== null && g >= 4.3 ? ' high' : ''}${g === null ? ' none' : ''}`, title: 'Google rating' }, h('b', {}, `★ ${g === null ? '–' : g.toFixed(1)}`), ' Google'),
+    h('span', { class: `rating${t !== null && t >= 3.5 ? ' high' : ''}${t === null ? ' none' : ''}`, title: 'Tabelog rating' }, h('b', {}, t === null ? '–' : t.toFixed(2)), ' Tabelog'),
+    mapLink(ctx.trip, idea, true));
 };
 
 const statusControl = (ctx, idea) => {
@@ -342,7 +386,7 @@ const more = (ctx, idea, today, { sortable, ids }) => {
     idea.note?.trim() && h('p', { class: 'fcard-note' }, idea.note.trim()),
     pkg && h('p', { class: 'food-pkg' }, `${pkg.name} package`),
     planned.length > 0 && h('p', { class: 'idea-pinned' }, `Planned for ${planned.join(' and ')}`),
-    h('div', { class: 'food-links' }, mapLink(trip, idea), linkChip(idea.url)),
+    idea.url && h('div', { class: 'food-links' }, linkChip(idea.url)),
     h('div', { class: 'fcard-actions' },
       heartButton(ctx, idea),
       !ctx.readOnly && h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Plan it for a day', on: { click: () => pinSheet(ctx, idea) } }, icon('calendarPin', 20)),
@@ -396,13 +440,13 @@ const foodCard = (ctx, idea, today, opts) => {
   },
   h('div', { class: 'fcard-row' },
     grip,
-    photoTile(ctx, idea, opts.n),
+    photoTile(ctx, idea, opts.n, opts),
     h('div', { class: 'fcard-main' },
       h('h3', { class: 'fcard-title' },
         h('button', { type: 'button', class: 'fcard-toggle', 'aria-expanded': String(isOpen), on: { click: toggle } }, idea.title || 'Untitled'),
         idea.mustGo === true && h('span', { class: 'must-tag' }, 'Must-go')),
       where && h('p', { class: 'fcard-where' }, icon('pin', 13), where),
-      ratings(idea),
+      ratings(ctx, idea),
       !isOpen && idea.summary?.trim() && h('p', { class: 'fcard-desc' }, idea.summary.trim()),
       h('div', { class: 'fcard-status' }, statusControl(ctx, idea), statusNote(idea, today)))),
   isOpen && more(ctx, idea, today, opts));
@@ -530,7 +574,7 @@ const rankingSection = (ctx, pool, today) => {
   return h('section', { class: 'food-section', 'aria-label': 'Our ranking' },
     h('div', { class: 'section-head' },
       h('h3', { class: 'section-title small' }, 'Our ranking'),
-      h('p', { class: 'section-sub' }, ctx.readOnly ? 'Favourites first' : 'Favourites first. Drag the dots to move a place up or down')),
+      h('p', { class: 'section-sub' }, ctx.readOnly ? 'Favourites first' : 'Favourites first. Drag the dots, or tap a number and type where it should go')),
     ranking.length > 0 && chips,
     shownList.length
       ? h('ol', { class: 'fcard-list' }, shownList.map((i) => foodCard(ctx, i, today, { n: ids.indexOf(i.id) + 1, sortable: true, ids, shown, onDrop })))
