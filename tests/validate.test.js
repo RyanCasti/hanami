@@ -112,14 +112,25 @@ test('hours: free text or null', () => {
   assert.match(validateTrip(t).join('\n'), /ideas\[0\]\.hours/);
 });
 
-test('the To book list: bookRank a whole number from 1, bookPlan text', () => {
+test('the food ranking: rank a whole number from 1, bookPlan text', () => {
   const t = good();
-  Object.assign(t.ideas[0], { bookRank: 1, bookPlan: 'Opens 1 Dec at 4pm' });
+  Object.assign(t.ideas[0], { rank: 1, bookPlan: 'Opens 1 Dec at 4pm' });
   assert.deepEqual(validateTrip(t), []);
-  Object.assign(t.ideas[0], { bookRank: 0, bookPlan: 3 });
+  Object.assign(t.ideas[0], { rank: 0, bookPlan: 3 });
   const out = validateTrip(t).join('\n');
-  assert.match(out, /ideas\[0\]\.bookRank/);
+  assert.match(out, /ideas\[0\]\.rank/);
   assert.match(out, /ideas\[0\]\.bookPlan/);
+});
+
+test('food cards: ratings out of 5, area text, photo an https link or a photos/ path', () => {
+  const t = good();
+  Object.assign(t.ideas[0], { google: 4.4, tabelog: 3.65, area: 'Shinjuku', photo: 'photos/idea-a-m1x2.jpg' });
+  assert.deepEqual(validateTrip(t), []);
+  t.ideas[0].photo = 'https://example.com/a.jpg';
+  assert.deepEqual(validateTrip(t), []);
+  Object.assign(t.ideas[0], { google: '4.4', tabelog: 6, area: 3, photo: '../trip.json' });
+  const out = validateTrip(t).join('\n');
+  for (const k of ['google', 'tabelog', 'area', 'photo']) assert.match(out, new RegExp(`ideas\\[0\\]\\.${k}`));
 });
 
 test('targets: a list of dates to book, each with an optional meal, time and note', () => {

@@ -981,40 +981,118 @@ span.pkg-day { cursor: default; }
 
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* Phone and small desktops: each place is a card, with its City, Maps, Booking and When to book in a labelled grid. */
-.food-table { width: 100%; border-collapse: separate; border-spacing: 0; }
-.food-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.food-table tbody { display: grid; gap: 12px; }
-.food-row {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px 14px;
-  padding: 18px 18px 6px;
+.food-head { align-items: center; }
+.food-add { min-height: 40px; padding: 0 16px; flex: none; }
+.food-section { margin-bottom: 30px; }
+.food-section > .section-head { flex-direction: column; align-items: flex-start; gap: 2px; margin-bottom: 10px; }
+.food-section > .section-head .section-sub { text-align: left; }
+.food-tips { margin-bottom: 18px; }
+.food-tips > summary {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border-radius: 999px;
+  border: 1px solid var(--line-strong); background: var(--paper); color: var(--ink-2); font-size: 13.5px; cursor: pointer; list-style: none;
+}
+.food-tips > summary::-webkit-details-marker { display: none; }
+.food-tips[open] > summary { margin-bottom: 10px; color: var(--ink); }
+.food-tips .food-notes { margin-bottom: 0; }
+.food-filters { margin: 0 0 12px; }
+
+/* Book soon: the few places whose booking day is close, so nothing slips. */
+.food-soon { margin-bottom: 22px; padding: 12px 16px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--amber) 35%, transparent); background: color-mix(in srgb, var(--amber) 7%, var(--paper-solid)); }
+.food-soon-title { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font: 500 10.5px/1.3 var(--sans); letter-spacing: 0.22em; text-transform: uppercase; color: var(--amber); }
+.food-soon ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.food-soon li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 14.5px; }
+.food-soon strong { font-weight: 500; }
+
+/* A place: grip, photo with its number, then name, area, ratings, description and status. */
+.fcard-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.fcard {
+  position: relative;
+  padding: 10px 12px 10px 6px;
   border-radius: 6px;
   border: 1px solid var(--paper-edge);
   background: var(--paper);
+  cursor: pointer;
 }
-.food-place { grid-column: 1 / -1; display: grid; gap: 4px; min-width: 0; }
-.food-cell { display: grid; gap: 4px; align-content: start; min-width: 0; font-size: 14.5px; }
-.food-cell::before {
-  content: attr(data-label);
-  font: 500 10.5px/1.3 var(--sans);
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
+.fcard.is-booked { border-color: color-mix(in srgb, var(--teal) 30%, var(--paper-edge)); }
+.fcard-row { display: grid; grid-template-columns: auto 72px minmax(0, 1fr); gap: 12px; align-items: start; }
+.fcard-list:not(:has(.fcard-grip)) .fcard-row { grid-template-columns: 72px minmax(0, 1fr); padding-left: 6px; }
+.fcard-grip {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 72px;
+  margin-right: -6px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
   color: var(--ink-2);
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
-.food-cell .badge { justify-self: start; }
-.food-none { color: var(--ink-2); }
-.food-hours { overflow-wrap: anywhere; }
-.food-hours > span { display: block; }
-.food-meals { font-size: 12.5px; color: var(--teal); margin-top: 2px; }
-.food-note { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.fcard-grip:hover, .fcard-grip:focus-visible { background: color-mix(in srgb, var(--ink) 5%, transparent); color: var(--ink); }
+.grip-dots { width: 10px; height: 18px; background: radial-gradient(circle, currentColor 1.6px, transparent 2px) 0 0 / 5px 6px; }
+.food-photo {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--pink-fill) 9%, var(--paper-solid));
+  color: color-mix(in srgb, var(--pink) 55%, transparent);
+}
+.food-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.fcard-rank {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--paper-solid);
+  color: var(--ink);
+  font: 500 12px/1 var(--sans);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+}
+.fcard-main { display: grid; gap: 3px; min-width: 0; }
+.fcard-title { margin: 0; font: 500 18px/1.25 var(--serif); overflow-wrap: anywhere; }
+.fcard-toggle { padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.fcard-toggle:focus-visible { outline: 2px solid var(--pink); outline-offset: 2px; border-radius: 2px; }
+.fcard-where { display: flex; align-items: center; gap: 4px; margin: 0; font-size: 13px; color: var(--ink-2); }
+.fcard-where .icon { flex: none; }
+.food-ratings { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 0; font-size: 12.5px; color: var(--ink-2); }
+.rating b { font-weight: 500; color: var(--ink); }
+.rating.high b { color: var(--pink); }
+.fcard-desc { margin: 2px 0 0; font-size: 13.5px; color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.fcard-status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 6px; }
+.fcard-status .food-status { min-height: 30px; font-size: 12.5px; }
+.fcard-when { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--ink-2); overflow-wrap: anywhere; }
+.fcard-when .icon { flex: none; }
+
+.fcard-more { display: grid; gap: 10px; margin: 12px 0 0; padding: 12px 0 0 6px; border-top: 1px solid var(--line); cursor: auto; }
+.fcard-summary, .fcard-note { margin: 0; font-size: 14.5px; white-space: pre-line; overflow-wrap: anywhere; }
+.fcard-note { color: var(--ink-2); }
+.fcard-hours { display: flex; gap: 6px; margin: 0; font-size: 13.5px; color: var(--ink-2); overflow-wrap: anywhere; }
+.fcard-hours .icon { flex: none; margin-top: 2px; }
+.fcard-block { display: grid; gap: 4px; }
+.fcard-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; margin-left: -8px; }
+
+/* Dragging: the card lifts and follows the finger; the others slide out of its way. */
+.fcard-list.sorting { -webkit-user-select: none; user-select: none; }
+.fcard.dragging { z-index: 5; cursor: grabbing; box-shadow: 0 18px 40px -16px rgba(40, 30, 80, 0.45); background: var(--paper-solid); border-color: var(--pink-fill); }
+.fcard.dragging .fcard-grip { cursor: grabbing; color: var(--pink); }
+
 .food-map { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; font-size: 14px; color: var(--pink); text-decoration: none; justify-self: start; }
 .food-map:hover { text-decoration: underline; }
 .food-links { display: flex; align-items: center; gap: 4px 16px; flex-wrap: wrap; }
 .food-links .link-chip { margin: 0; min-height: 32px; }
 .food-map .icon { width: 16px; height: 16px; }
-.food-actions { grid-column: 1 / -1; display: flex; align-items: center; gap: 2px; margin-left: -10px; border-top: 1px solid var(--line); padding-top: 4px; }
 
 .food-status {
   justify-self: start;
@@ -1033,45 +1111,15 @@ span.pkg-day { cursor: default; }
   background-size: 5px 5px;
   background-repeat: no-repeat;
 }
-span.food-status { padding-right: 12px; background-image: none; }
+span.food-status { padding-right: 12px; background-image: none; display: inline-flex; align-items: center; }
 .food-status.is-unsure { color: var(--ink-2); }
 .food-status.is-to-book { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 45%, transparent); background-color: color-mix(in srgb, var(--amber) 8%, var(--paper-solid)); }
 .food-status.is-booked { color: var(--teal); border-color: color-mix(in srgb, var(--teal) 40%, transparent); background-color: color-mix(in srgb, var(--teal-fill) 22%, var(--paper-solid)); }
-.food-status.is-walk-in { color: var(--ink-2); }
+.food-status.is-walk-in { color: var(--ink); }
 .food-status option { color: var(--ink); background: var(--paper-solid); }
 
-/* The To book list: places still to book, in order of preference, each with its booking plan in full. */
-.book-queue { margin-bottom: 28px; }
-.book-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.book-sub { margin: 18px 0 8px; font: 500 10.5px/1.3 var(--sans); letter-spacing: 0.22em; text-transform: uppercase; color: var(--ink-2); }
-.book-item {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 6px 14px;
-  padding: 16px 16px 8px;
-  border-radius: 6px;
-  border: 1px solid var(--paper-edge);
-  background: var(--paper);
-}
-.book-rank {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--amber) 45%, transparent);
-  background: color-mix(in srgb, var(--amber) 10%, var(--paper-solid));
-  color: var(--amber);
-  font: 500 17px/1 var(--serif);
-}
-.book-item.unranked .book-rank { border-color: var(--line-strong); background: var(--paper-solid); color: var(--ink-2); }
-.book-body { display: grid; gap: 6px; min-width: 0; }
-.book-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; min-height: 34px; }
-.book-title { margin: 0; font: 500 19px/1.3 var(--serif); overflow-wrap: anywhere; min-width: 0; }
 .book-plan { margin: 0; font-size: 14.5px; white-space: pre-line; overflow-wrap: anywhere; }
-.book-moves { grid-column: 1 / -1; display: flex; align-items: center; gap: 2px; margin-left: -10px; border-top: 1px solid var(--line); padding-top: 4px; }
-.book-moves .icon-btn:disabled { opacity: 0.35; pointer-events: none; }
-.book-add { border: 0; background: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 10px; color: var(--pink); font: 500 13px/1 var(--sans); letter-spacing: 0.08em; }
+.book-add { border: 0; background: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 10px; color: var(--pink); font: 500 13px/1 var(--sans); letter-spacing: 0.08em; cursor: pointer; }
 .book-targets { display: grid; gap: 6px; padding: 10px 12px; border-radius: 6px; background: color-mix(in srgb, var(--amber) 6%, var(--paper-solid)); border: 1px solid color-mix(in srgb, var(--amber) 22%, transparent); }
 .book-label { font: 500 10.5px/1.3 var(--sans); letter-spacing: 0.22em; text-transform: uppercase; color: var(--amber); }
 .book-targets ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
@@ -1082,61 +1130,35 @@ span.food-status { padding-right: 12px; background-image: none; }
 .book-targets em { font-style: normal; color: var(--ink-2); font-size: 13.5px; }
 .target-tag { min-width: 64px; font: 500 10px/1.3 var(--sans); letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-2); }
 .book-targets li.first .target-tag { color: var(--amber); }
+.fcard.is-booked .book-targets { background: color-mix(in srgb, var(--teal-fill) 12%, var(--paper-solid)); border-color: color-mix(in srgb, var(--teal) 25%, transparent); }
+.fcard.is-booked .book-label { color: var(--teal); }
 .target-rows { display: grid; gap: 8px; }
 .target-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
 .target-row > .icon-btn { grid-row: 1; grid-column: 3; }
 .target-row > :nth-child(3) { grid-row: 2; grid-column: 1; }
 .target-row > :nth-child(4) { grid-row: 2; grid-column: 2; }
-/* Booked & must-go: booked places with their dates, then must-gos with targets and when bookings open. */
-.must-item { display: grid; gap: 8px; padding: 14px 16px; border-radius: 6px; border: 1px solid var(--paper-edge); background: var(--paper); }
-.must-item.is-booked { border-color: color-mix(in srgb, var(--pink) 30%, var(--paper-edge)); }
-.must-item .book-head { min-height: 0; }
-.must-edit { margin-left: auto; }
-.must-status { font: 500 10.5px/1.3 var(--sans); letter-spacing: 0.16em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--ink-2); }
-.must-status.is-booked { border-color: color-mix(in srgb, var(--pink) 45%, transparent); color: var(--pink); }
-.must-status.is-to-book { border-color: color-mix(in srgb, var(--amber) 45%, transparent); color: var(--amber); }
-.must-how, .must-hours { margin: 0; font-size: 14.5px; overflow-wrap: anywhere; }
-.must-hours { color: var(--ink-2); font-size: 13.5px; }
-.must-tag { margin-left: 8px; vertical-align: middle; font: 500 10px/1.3 var(--sans); letter-spacing: 0.16em; text-transform: uppercase; color: var(--pink); }
-.food-all { margin-bottom: 6px; }
-@media (min-width: 720px) {
-  .book-item { grid-template-columns: auto minmax(0, 1fr) auto; padding: 16px 12px 16px 18px; }
-  .book-moves { grid-column: auto; align-self: start; margin: 0; border-top: 0; padding-top: 0; }
-}
+.must-tag { margin-left: 8px; vertical-align: middle; font: 500 10px/1.3 var(--sans); letter-spacing: 0.16em; text-transform: uppercase; color: var(--pink); white-space: nowrap; }
 
-/* Wide screens: a real table with a header row. Narrower desktops keep the cards, which fit. */
-@media (min-width: 1180px) {
-  .food-table {
-    border: 1px solid var(--paper-edge);
-    border-radius: 6px;
-    background: var(--paper);
-  }
-  .food-table thead { position: static; width: auto; height: auto; overflow: visible; clip-path: none; display: table-header-group; }
-  .food-table tbody { display: table-row-group; }
-  .food-row { display: table-row; padding: 0; border: 0; background: none; }
-  .food-table th {
-    padding: 14px 12px 10px;
-    border-bottom: 1px solid var(--line-strong);
-    text-align: left;
-    font: 500 10.5px/1.3 var(--sans);
-    letter-spacing: 0.22em;
-    text-transform: uppercase;
-    color: var(--ink-2);
-    white-space: nowrap;
-  }
-  .food-table th:first-child,
-  .food-table td:first-child { padding-left: 20px; }
-  .food-table td { display: table-cell; padding: 14px 12px; vertical-align: top; border-bottom: 1px solid var(--line); }
-  .food-row:last-child td { border-bottom: 0; }
-  .food-place { width: 34%; }
-  .food-cell.food-hours { white-space: normal; min-width: 130px; max-width: 190px; font-size: 13.5px; }
-  .food-title, .food-place .idea-title { overflow-wrap: normal; word-break: normal; hyphens: auto; }
-  .food-place > * + * { margin-top: 4px; }
-  .food-cell::before { content: none; }
-  .food-cell { white-space: nowrap; }
-  .food-cell .badge, .food-cell .food-map { display: inline-flex; }
-  .food-map { min-height: 34px; }
-  .food-actions { display: table-cell; margin: 0; padding: 6px 10px 6px 0; border-top: 0; white-space: nowrap; text-align: right; }
+/* The add/edit sheet. */
+.sheet-sub { margin: 10px 0 -2px; padding-top: 14px; border-top: 1px solid var(--line); font: 500 11px/1.3 var(--sans); letter-spacing: 0.24em; text-transform: uppercase; color: var(--pink); }
+.field-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; align-items: start; }
+.field-pair:not(.ratings-pair) { grid-template-columns: 1fr; }
+textarea.input.short { min-height: 64px; }
+.photo-pick { display: flex; align-items: center; gap: 14px; }
+.sheet-photo { width: 96px; height: 96px; flex: none; }
+.photo-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.photo-pick + input[type='file'] + .input { margin-top: 8px; }
+
+@media (min-width: 720px) {
+  .fcard { padding: 12px 16px 12px 8px; }
+  .fcard-row { grid-template-columns: auto 88px minmax(0, 1fr); gap: 16px; }
+  .fcard-list:not(:has(.fcard-grip)) .fcard-row { grid-template-columns: 88px minmax(0, 1fr); }
+  .food-photo { width: 88px; height: 88px; }
+  .fcard-grip { height: 88px; }
+  .fcard-title { font-size: 20px; }
+  .fcard-more { margin-left: 124px; }
+  .fcard-list:not(:has(.fcard-grip)) .fcard-more { margin-left: 104px; }
+  .field-pair:not(.ratings-pair) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* ---------- to-do ---------- */

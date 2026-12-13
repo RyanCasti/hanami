@@ -158,19 +158,19 @@ test('unknown op throws', () => {
   assert.throws(() => applyOp(fixture(), { type: 'nope' }, 'p1'), /Unknown op/);
 });
 
-test('setBookOrder ranks food places 1, 2, 3 and clears the rank of the rest', () => {
+test('setFoodRank ranks food places 1, 2, 3 and clears the rank of the rest', () => {
   let t = fixture();
   for (const id of ['f1', 'f2', 'f3']) t = applyOp(t, { type: 'addIdea', idea: { id, title: id.toUpperCase(), kind: 'food', booking: 'to-book', bookPlan: `Plan ${id}` } }, 'p1').trip;
   assert.equal(t.ideas[1].bookPlan, 'Plan f1');
   t = applyOp(t, { type: 'editIdea', id: 'f1', fields: { targets: [{ date: '2031-03-01', meal: 'lunch', time: '', note: '' }] } }, 'p1').trip;
   assert.equal(t.ideas[1].targets[0].date, '2031-03-01');
-  const r = applyOp(t, { type: 'setBookOrder', ids: ['f3', 'f1', 'i1', 'nope'], moved: 'f3' }, 'p1');
-  assert.deepEqual(r.trip.ideas.map((i) => i.bookRank), [undefined, 2, undefined, 1]);
-  assert.equal(r.message, 'Ana: put "F3" at #1 to book');
-  const out = applyOp(r.trip, { type: 'setBookOrder', ids: ['f3'], moved: 'f1' }, 'p2');
-  assert.equal('bookRank' in out.trip.ideas[1], false);
-  assert.equal(out.message, 'Ben: took "F1" out of the booking order');
-  assert.equal(applyOp(out.trip, { type: 'setBookOrder', ids: ['f3'] }, 'p1').changed, false);
+  const r = applyOp(t, { type: 'setFoodRank', ids: ['f3', 'f1', 'i1', 'nope'], moved: 'f3' }, 'p1');
+  assert.deepEqual(r.trip.ideas.map((i) => i.rank), [undefined, 2, undefined, 1]);
+  assert.equal(r.message, 'Ana: moved "F3" to #1 in the food ranking');
+  const out = applyOp(r.trip, { type: 'setFoodRank', ids: ['f3'], moved: 'f1' }, 'p2');
+  assert.equal('rank' in out.trip.ideas[1], false);
+  assert.equal(out.message, 'Ben: took "F1" out of the food ranking');
+  assert.equal(applyOp(out.trip, { type: 'setFoodRank', ids: ['f3'] }, 'p1').changed, false);
 });
 
 test('setPackageDays pencils packages onto trip days and ignores unknown dates', () => {
@@ -211,4 +211,11 @@ test('shopping: add, edit, tick and delete', () => {
   assert.equal(d.message, 'Ben: bought "Shoes"');
   const r = applyOp(d.trip, { type: 'deleteShop', id: 's1' }, 'p1');
   assert.deepEqual(r.trip.shopping, []);
+});
+
+test('editIdea saves the food card fields: description, area, ratings, photo', () => {
+  let t = applyOp(fixture(), { type: 'addIdea', idea: { id: 'f1', title: 'Fuunji', kind: 'food' } }, 'p1').trip;
+  const fields = { summary: 'Tsukemen', area: 'Shinjuku', google: 4.4, tabelog: 3.72, photo: 'photos/f1-abc.jpg' };
+  t = applyOp(t, { type: 'editIdea', id: 'f1', fields }, 'p1').trip;
+  for (const [k, v] of Object.entries(fields)) assert.equal(t.ideas[1][k], v);
 });

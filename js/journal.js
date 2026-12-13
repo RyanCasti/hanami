@@ -192,20 +192,6 @@ export const foodOrder = (list) => list
     || b.i - a.i)
   .map((x) => x.idea);
 
-// The "To book" list: places still to book. Ranked ones first in your order (bookRank 1, 2, 3…),
-// then the unranked ones by booking date. Ranks are only an order: gaps and ties are fine.
-const rankOf = (idea) => (Number.isInteger(idea.bookRank) && idea.bookRank > 0 ? idea.bookRank : null);
-export const bookingQueue = (list) => {
-  const todo = list.filter((i) => bookingOf(i) === 'to-book');
-  return {
-    ranked: todo.filter((i) => rankOf(i) !== null).sort((a, b) => rankOf(a) - rankOf(b)),
-    unranked: foodOrder(todo.filter((i) => rankOf(i) === null)),
-  };
-};
-
-// The "Booked & must-go" list: everything booked, plus places marked mustGo. Not-yet-booked ones first,
-// booked ones last; each group by its first date (booked date, else first target), undated last.
-export const isMustGo = (idea) => bookingOf(idea) === 'booked' || idea?.mustGo === true;
 // The dates a booked place is booked for: targets whose note starts with "Booked", else all its targets.
 export const bookedDates = (idea) => {
   const all = targetsOf(idea);
@@ -214,24 +200,59 @@ export const bookedDates = (idea) => {
 };
 const firstDate = (idea) => (bookingOf(idea) === 'booked' ? bookedDates(idea) : targetsOf(idea))
   .map((t) => t.date).sort()[0] || '9999';
-export const mustGoList = (list) => list
-  .filter(isMustGo)
+
+// The Food tab's Booked list: booked places by their first booked date, undated last.
+export const bookedFood = (list) => list
+  .filter((i) => bookingOf(i) === 'booked')
   .map((idea, i) => ({ idea, i }))
-  .sort((a, b) => (bookingOf(a.idea) === 'booked' ? 1 : 0) - (bookingOf(b.idea) === 'booked' ? 1 : 0)
-    || firstDate(a.idea).localeCompare(firstDate(b.idea))
-    || a.i - b.i)
+  .sort((a, b) => firstDate(a.idea).localeCompare(firstDate(b.idea)) || a.i - b.i)
   .map((x) => x.idea);
 
-// The ranked ids after moving one place: up or down a step, to the end ('add'), or out of the order ('remove').
+// The Food tab's ranking: every place not booked yet. Ranked ones first in your order (rank 1, 2, 3…),
+// then the unranked ones: must-gos first, then hearted ones, then to book by date, not sure, walk-in.
+// Ranks are only an order: gaps and ties are fine.
+const rankOf = (idea) => (Number.isInteger(idea.rank) && idea.rank > 0 ? idea.rank : null);
+export const foodRanking = (list) => {
+  const open = list.filter((i) => bookingOf(i) !== 'booked');
+  const ranked = open.filter((i) => rankOf(i) !== null).sort((a, b) => rankOf(a) - rankOf(b));
+  const rest = foodOrder(open.filter((i) => rankOf(i) === null));
+  const score = (i) => (i.mustGo === true ? 2 : 0) + (Array.isArray(i.hearts) && i.hearts.length ? 1 : 0);
+  const unranked = rest.map((idea, i) => ({ idea, i })).sort((a, b) => score(b.idea) - score(a.idea) || a.i - b.i).map((x) => x.idea);
+  return [...ranked, ...unranked];
+};
+
+// After dragging inside a filtered view: the full order with the shown places refilled, in their new order,
+// into the slots they held. Places hidden by the filter keep their spots.
+export const mergeOrder = (full, shownNew) => {
+  const shown = new Set(shownNew);
+  const queue = [...shownNew];
+  return full.map((id) => (shown.has(id) ? queue.shift() : id));
+};
+
+// The ranked ids after moving one place: up or down a step, to the top, to the end ('add'), or out ('remove').
 export const reorder = (ids, id, move) => {
   const out = ids.filter((x) => x !== id);
   const at = ids.indexOf(id);
   if (move === 'remove') return out;
+  if (move === 'top') return [id, ...out];
   if (move === 'add' || at === -1) return [...out, id];
   const to = Math.max(0, Math.min(out.length, at + (move === 'up' ? -1 : 1)));
   out.splice(to, 0, id);
   return out;
 };
+
+// Places to book whose booking day is here or within two weeks, soonest first.
+export const bookSoon = (list, today) => list
+  .filter((i) => bookingOf(i) === 'to-book' && ['overdue', 'soon'].includes(bookWhen(i, today).tone))
+  .sort((a, b) => String(a.bookOn).localeCompare(String(b.bookOn)));
+
+// A Google (out of 5) or Tabelog (out of 5, where 3.5 is very good) rating, or null.
+export const ratingOf = (v) => {
+  const n = typeof v === 'string' ? Number(v.trim()) : v;
+  return typeof n === 'number' && Number.isFinite(n) && n > 0 && n <= 5 ? Math.round(n * 100) / 100 : null;
+};
+// Tidy text for a rating box: '4.4', '3.72'. Ratings are typed with one or two decimals.
+export const ratingText = (v, digits) => (ratingOf(v) === null ? '' : ratingOf(v).toFixed(digits));
 
 // The dates to aim for when booking, first choice first: [{date, meal, time, note}]. Bad entries are skipped.
 export const targetsOf = (idea) => (Array.isArray(idea?.targets) ? idea.targets : [])
@@ -247,8 +268,9 @@ export const foodSummary = (list) => {
   const n = (b) => list.filter((i) => bookingOf(i) === b).length;
   return [
     `${list.length} place${list.length === 1 ? '' : 's'}`,
-    n('to-book') && `${n('to-book')} to book`,
     n('booked') && `${n('booked')} booked`,
+    n('to-book') && `${n('to-book')} to book`,
+    n('walk-in') && `${n('walk-in')} walk-in`,
   ].filter(Boolean).join(' · ');
 };
 

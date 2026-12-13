@@ -4,7 +4,7 @@ import { normalize } from '../js/model.js';
 import { TODO_GROUPS } from '../js/model.js';
 import {
   titleWords, datesLine, dayGroups, daySubtitle, ideaFilters,
-  foodMapUrl, bookWhen, foodOrder, foodSummary, bookingQueue, reorder, targetsOf, mustGoList, bookedDates, dayMeals, mealChoices, mealsText,
+  foodMapUrl, bookWhen, foodOrder, foodSummary, reorder, targetsOf, bookedDates, bookedFood, foodRanking, mergeOrder, bookSoon, ratingOf, ratingText, dayMeals, mealChoices, mealsText,
   TODO_LABELS, todoSummary, stayGroupLabel, stayIndex, stayMapUrl, notesFor, stayTimeline,
 } from '../js/journal.js';
 
@@ -202,10 +202,10 @@ test('foodOrder: to book by date first, then not sure, walk-ins, booked; newest 
   assert.deepEqual(foodOrder(list).map((x) => x.id), ['f', 'c', 'b', 'g', 'e', 'd', 'a']);
 });
 
-test('foodSummary counts places, to book and booked', () => {
+test('foodSummary counts places, booked, to book and walk-in', () => {
   assert.equal(foodSummary([]), '0 places');
-  assert.equal(foodSummary([{ booking: 'walk-in' }]), '1 place');
-  assert.equal(foodSummary([{ booking: 'to-book' }, { booking: 'booked' }, {}]), '3 places · 1 to book · 1 booked');
+  assert.equal(foodSummary([{ booking: 'walk-in' }]), '1 place · 1 walk-in');
+  assert.equal(foodSummary([{ booking: 'to-book' }, { booking: 'booked' }, { booking: 'walk-in' }, {}]), '4 places · 1 booked · 1 to book · 1 walk-in');
 });
 
 test('dayMeals: each meal holds any number of food stops, by time, with their food place', () => {
@@ -249,31 +249,51 @@ test('notesFor puts tab "food" notes on Food and every other note on Stays', () 
   assert.equal(stayIndex(onlyFood).some((s) => s.id === 'notes'), false);
 });
 
-test('bookingQueue: places to book, ranked ones in order, then the rest by booking date', () => {
+test('foodRanking: not-booked places, ranked ones in order, then must-gos, hearted ones, then the rest', () => {
   const list = [
-    { id: 'a', booking: 'to-book', bookRank: 2 },
-    { id: 'b', booking: 'to-book', bookOn: '2031-01-09' },
-    { id: 'c', booking: 'booked', bookRank: 1 },
-    { id: 'd', booking: 'to-book', bookRank: 1 },
-    { id: 'e', booking: 'to-book', bookOn: '2031-01-02', bookRank: 0 },
-    { id: 'f', booking: 'walk-in' },
+    { id: 'a', booking: 'to-book', rank: 2 },
+    { id: 'b', booking: 'walk-in' },
+    { id: 'c', booking: 'booked', rank: 1 },
+    { id: 'd', booking: null, rank: 1 },
+    { id: 'e', booking: 'walk-in', mustGo: true },
+    { id: 'f', booking: 'walk-in', hearts: ['p1'] },
+    { id: 'g', booking: 'to-book', rank: 0 },
   ];
-  const q = bookingQueue(list);
-  assert.deepEqual(q.ranked.map((x) => x.id), ['d', 'a']);
-  assert.deepEqual(q.unranked.map((x) => x.id), ['e', 'b']);
+  assert.deepEqual(foodRanking(list).map((x) => x.id), ['d', 'a', 'e', 'f', 'g', 'b']);
 });
 
-test('mustGoList: mustGo places first, booked ones last, each by first date', () => {
+test('bookedFood: booked places by their booked date, undated last', () => {
   const list = [
-    { id: 'a', booking: 'to-book', mustGo: true, targets: [{ date: '2031-01-05' }] },
+    { id: 'a', booking: 'booked' },
     { id: 'b', booking: 'booked', targets: [{ date: '2031-01-01' }, { date: '2031-01-09', note: 'Booked — seat B' }] },
-    { id: 'c', booking: 'walk-in', mustGo: true, targets: [{ date: '2031-01-02' }] },
-    { id: 'd', booking: 'to-book' },
-    { id: 'e', booking: 'booked', targets: [{ date: '2031-01-03' }] },
-    { id: 'f', booking: null, mustGo: true },
-    { id: 'g', booking: 'walk-in', mustGo: 'yes' },
+    { id: 'c', booking: 'to-book', targets: [{ date: '2031-01-01' }] },
+    { id: 'd', booking: 'booked', targets: [{ date: '2031-01-03' }] },
   ];
-  assert.deepEqual(mustGoList(list).map((x) => x.id), ['c', 'a', 'f', 'e', 'b']);
+  assert.deepEqual(bookedFood(list).map((x) => x.id), ['d', 'b', 'a']);
+});
+
+test('mergeOrder puts a filtered drag back into the full order, leaving hidden places where they were', () => {
+  assert.deepEqual(mergeOrder(['a', 'b', 'c', 'd', 'e'], ['d', 'b']), ['a', 'd', 'c', 'b', 'e']);
+  assert.deepEqual(mergeOrder(['a', 'b', 'c'], ['c', 'b', 'a']), ['c', 'b', 'a']);
+});
+
+test('bookSoon: places to book whose day is here or within two weeks', () => {
+  const list = [
+    { id: 'a', booking: 'to-book', bookOn: '2031-01-20' },
+    { id: 'b', booking: 'to-book', bookOn: '2031-01-02' },
+    { id: 'c', booking: 'to-book', bookOn: '2031-03-01' },
+    { id: 'd', booking: 'walk-in', bookOn: '2031-01-02' },
+    { id: 'e', booking: 'to-book', bookOn: '2030-12-20' },
+  ];
+  assert.deepEqual(bookSoon(list, '2031-01-10').map((x) => x.id), ['e', 'b', 'a']);
+});
+
+test('ratingOf keeps ratings from 0 to 5; ratingText shows them with set decimals', () => {
+  assert.equal(ratingOf(4.4), 4.4);
+  assert.equal(ratingOf('3.654'), 3.65);
+  for (const bad of [0, 6, 'x', null, undefined, NaN]) assert.equal(ratingOf(bad), null);
+  assert.equal(ratingText(3.7, 2), '3.70');
+  assert.equal(ratingText(null, 1), '');
 });
 
 test('bookedDates: the targets noted Booked, else every target', () => {
@@ -290,6 +310,7 @@ test('reorder moves one place up, down, to the end or out, and stays inside the 
   assert.deepEqual(reorder(ids, 'c', 'down'), ['a', 'b', 'c']);
   assert.deepEqual(reorder(ids, 'b', 'remove'), ['a', 'c']);
   assert.deepEqual(reorder(ids, 'z', 'add'), ['a', 'b', 'c', 'z']);
+  assert.deepEqual(reorder(ids, 'c', 'top'), ['c', 'a', 'b']);
 });
 
 test('targetsOf keeps dated targets in order and tidies the rest', () => {

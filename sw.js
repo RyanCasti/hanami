@@ -1,6 +1,7 @@
 // Keeps the app's own files on the phone so it opens with no signal.
 // Only same-origin GETs are handled: trip data from api.github.com is never cached here.
-const CACHE = 'hanami-shell-v25';
+const CACHE = 'hanami-shell-v26';
+const PHOTOS = 'hanami-photos'; // food photos (js/photos.js): kept across app updates
 const SHELL = [
   './',
   './index.html',
@@ -21,6 +22,7 @@ const SHELL = [
   './js/model.js',
   './js/ops.js',
   './js/packages.js',
+  './js/photos.js',
   './js/safe.js',
   './js/sheet.js',
   './js/store.js',
@@ -44,7 +46,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== PHOTOS).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });

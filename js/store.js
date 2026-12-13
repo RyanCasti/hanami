@@ -54,7 +54,8 @@ const serialize = (trip) => `${JSON.stringify(trip, null, 2)}\n`;
 
 export class GitHubStore {
   constructor({ owner, repo, path = 'trip.json', branch = 'main', token, fetch, sleep, timeoutMs = 15000 }) {
-    this.url = `https://api.github.com/repos/${owner}/${repo}/contents/${path}`;
+    this.base = `https://api.github.com/repos/${owner}/${repo}/contents/`;
+    this.url = `${this.base}${path}`;
     this.branch = branch;
     this.token = token;
     this.fetch = fetch || globalThis.fetch.bind(globalThis);
@@ -68,11 +69,12 @@ export class GitHubStore {
     return { Authorization: `Bearer ${this.token}`, Accept: 'application/vnd.github+json' };
   }
 
-  async request(url, opts) {
+  async request(url, opts, accept) {
     const abort = new AbortController();
     const timer = setTimeout(() => abort.abort(), this.timeoutMs);
+    const headers = accept ? { ...this.headers(), Accept: accept } : this.headers();
     try {
-      return await this.fetch(url, { ...opts, headers: this.headers(), cache: 'no-store', signal: abort.signal });
+      return await this.fetch(url, { ...opts, headers, cache: 'no-store', signal: abort.signal });
     } catch {
       throw new NetError(abort.signal.aborted ? 'GitHub took too long to answer' : 'No connection');
     } finally {
@@ -116,7 +118,27 @@ export class GitHubStore {
     }
     throw new ConflictError();
   }
+
+  // Photos live next to trip.json, as photos/<name>.jpg. Each upload is a new file, so it never clashes.
+  fileUrl(path) {
+    if (!PHOTO_PATH.test(path)) throw new Error(`Not a photo path: ${path}`);
+    return `${this.base}${path}`;
+  }
+
+  async putFile(path, base64, message) {
+    const res = await this.request(this.fileUrl(path), { method: 'PUT', body: JSON.stringify({ message, content: base64, branch: this.branch }) });
+    if (isAuthStatus(res.status)) throw new AuthError(res.status);
+    if (!res.ok) throw new NetError(`GitHub answered ${res.status}`);
+  }
+
+  async readFile(path) {
+    const res = await this.request(`${this.fileUrl(path)}?ref=${this.branch}`, {}, 'application/vnd.github.raw+json');
+    if (!res.ok) throw new NetError(`GitHub answered ${res.status}`);
+    return res.blob();
+  }
 }
+
+export const PHOTO_PATH = /^photos\/[a-z0-9][a-z0-9._-]*\.(jpe?g|png|webp)$/i;
 
 export class LocalStore {
   constructor({ seedUrl = '../data/trip.json', fetch, storage = safeStorage } = {}) {
@@ -155,6 +177,18 @@ export class LocalStore {
       this.current = { trip, sha: 'local' };
     }
     return { ...this.current, changed };
+  }
+
+  // The local preview reads photos from ../data/photos/ and can't add new ones.
+  async putFile() {
+    throw new NetError('Photos can only be added on the live site');
+  }
+
+  async readFile(path) {
+    if (!PHOTO_PATH.test(path)) throw new Error(`Not a photo path: ${path}`);
+    const res = await this.fetch(new URL(path, new URL(this.seedUrl, globalThis.location?.href)).href);
+    if (!res.ok) throw new NetError(`Couldn't load ${path}`);
+    return res.blob();
   }
 
   reset() {

@@ -3,7 +3,8 @@ import { icon } from './icons.js';
 import { openSheet, confirmSheet, field } from './sheet.js';
 import { readChoice, resolveTheme, themeColor } from './theme.js';
 import { GitHubStore, LocalStore, AuthError, NetError, ConflictError, readCache, writeCache, clearCache } from './store.js';
-import { DataError, cityOf } from './model.js';
+import { DataError, cityOf, personName } from './model.js';
+import { photoSrc, uploadPhoto, forgetPhotos } from './photos.js';
 import { applyOp } from './ops.js';
 import { safeStorage } from './safe.js';
 import { countdown, todayIso } from './dates.js';
@@ -134,6 +135,11 @@ const ctx = () => ({
   commit,
   go,
   notify: (text, tone) => setStatus(text, tone),
+  photoSrc: (value) => photoSrc(() => state.store, value),
+  uploadPhoto: (ideaId, blob, title) => {
+    if (!state.store || state.readOnly) return Promise.reject(new Error("you're offline"));
+    return uploadPhoto(state.store, ideaId, blob, `${personName(state.trip, state.me)}: added a photo for "${title}"`);
+  },
 });
 
 const render = () => {
@@ -384,6 +390,7 @@ const openSettings = () => {
                   safeStorage.remove('hanami:token');
                   safeStorage.remove('hanami:me');
                   clearCache();
+                  await forgetPhotos();
                   location.reload();
                 },
               },

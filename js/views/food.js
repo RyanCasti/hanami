@@ -1,97 +1,207 @@
-// The Food tab: places to eat, each with a Maps link, whether it needs booking, and when to book.
+// The Food tab: Booked places on their own, then one ranked list of everywhere else, dragged into order.
+// Each place is a small card (photo, area, ratings, status); tap it for the rest.
 import { h, add, clear } from '../dom.js';
 import { icon } from '../icons.js';
 import { openSheet, field, choiceChips, toggleChips, confirmSheet } from '../sheet.js';
-import { todayIso, formatDay, formatShort } from '../dates.js';
+import { todayIso, formatDay } from '../dates.js';
 import { cityOf, MEALS } from '../model.js';
 import { safeUrl, hostLabel, newId } from '../safe.js';
 import { linkChip } from './days.js';
 import { pinSheet, heartButton, plannedFor, cityRail, packageChips, packageField } from './ideas.js';
 import { packageOf } from '../packages.js';
-import { isFood, bookWhen, foodOrder, foodSummary, bookingQueue, reorder, targetsOf, mustGoList, bookedDates, mealsOf, mealsText, MEAL_LABELS, notesFor } from '../journal.js';
-import { noteCard } from './stays.js';
+import {
+  isFood, bookWhen, foodSummary, targetsOf, bookedDates, mealsOf, mealsText, MEAL_LABELS, notesFor,
+  bookedFood, foodRanking, mergeOrder, reorder, bookSoon, ratingOf, ratingText,
+} from '../journal.js';
+import { noteCard, detailsList } from './stays.js';
 import { whenBadge, mapLink } from './meals.js';
+import { photoKind, shrinkPhoto } from '../photos.js';
 
-// The order the booking choice offers. '' stands for "not sure" (stored as null).
+// The booking choices, in the order the pickers show them. '' stands for "not sure" (stored as null).
 const BOOKING_INFO = [
-  { value: '', label: 'Not sure' },
   { value: 'to-book', label: 'To book' },
+  { value: 'walk-in', label: 'Walk-in' },
   { value: 'booked', label: 'Booked' },
-  { value: 'walk-in', label: 'No booking needed' },
+  { value: '', label: 'Not sure' },
 ];
+const STATUS_FILTERS = [{ value: 'all', label: 'All' }, ...BOOKING_INFO.filter((b) => b.value !== 'booked')];
 
-let filter = 'all';
+let filter = 'all'; // city
+let status = 'all'; // booking status in the ranking
+const open = new Set(); // cards showing their details
+let refocus = null; // after a keyboard move, the grip to focus again
+let refocusTimer = 0;
+
+/* ---------- add and edit ---------- */
+
+const RATING_ERROR = 'Ratings are numbers up to 5, like 4.4 or 3.65.';
+const readRating = (input) => {
+  const v = input.value.trim().replace(',', '.');
+  if (!v) return { value: null };
+  const n = ratingOf(Number(v));
+  return n === null ? { error: RATING_ERROR } : { value: n };
+};
 
 export const foodSheet = (ctx, idea = null) => {
   const { trip } = ctx;
   openSheet({
     title: idea ? 'Edit place' : 'Add a place to eat',
     build: (body, close) => {
-      const newFoodId = newId('idea');
+      const foodId = idea?.id || newId('idea');
       let done = false;
-      const title = h('input', { class: 'input', value: idea?.title || '', maxLength: 120, placeholder: 'Fuunji, Shinjuku', autocomplete: 'off', autofocus: !idea });
-      const maps = h('input', { class: 'input', type: 'url', inputMode: 'url', value: idea?.maps || '', placeholder: 'https://maps.app.goo.gl/…', autocomplete: 'off' });
-      const link = h('input', { class: 'input', type: 'url', inputMode: 'url', value: idea?.url || '', placeholder: 'https://www.instagram.com/p/…', autocomplete: 'off' });
-      const note = h('textarea', { class: 'input', maxLength: 600, placeholder: 'What to order, opening hours, how bookings work' });
-      note.value = idea?.note || '';
-      const hours = h('input', { class: 'input', value: idea?.hours || '', maxLength: 160, placeholder: '11:30–14:00, 17:30–21:00; closed Wed', autocomplete: 'off' });
+      const input = (value, props = {}) => h('input', { class: 'input', value: value ?? '', autocomplete: 'off', ...props });
+      const title = input(idea?.title, { maxLength: 120, placeholder: 'Fuunji', autofocus: !idea });
+      const area = input(idea?.area, { maxLength: 60, placeholder: 'Shinjuku' });
       const city = choiceChips({ label: 'City', value: idea?.city ?? null, allowNone: true, options: trip.cities.map((c) => ({ value: c.id, label: c.name })) });
-      const meals = toggleChips({ label: 'Good for', values: mealsOf(idea), options: MEALS.map((m) => ({ value: m, label: MEAL_LABELS[m] })) });
-      const booking = choiceChips({ label: 'Booking', value: idea?.booking ?? '', options: BOOKING_INFO });
-      const bookOn = h('input', { class: 'input', type: 'date', value: idea?.bookOn || '' });
-      const whenField = field('When to book', bookOn, 'The day to book: when bookings open, or your own deadline');
-      const opens = h('input', { class: 'input', value: idea?.bookOpens || '', maxLength: 160, placeholder: 'Sat 16 Jan, 9:00 JST (11:00 Sydney) on TableCheck', autocomplete: 'off' });
-      const opensField = field('Bookings open', opens, 'One line for the Booked & must-go list: when and where seats open');
-      const pkg = packageChips(trip, idea);
-      const mustGo = toggleChips({ label: 'Must-go', values: idea?.mustGo ? ['must'] : [], options: [{ value: 'must', label: 'Must-go' }] });
+      const summary = h('textarea', { class: 'input short', maxLength: 300, placeholder: 'Dipping ramen (tsukemen) by the south exit. Get the special.' });
+      summary.value = idea?.summary || '';
+
+      // Photo: pick one from the phone (it's shrunk and saved with the plan), or paste an image link.
+      let saved = idea?.photo ?? null;
+      let picked = null;
+      const preview = h('div', { class: 'food-photo sheet-photo' });
+      const showPreview = () => {
+        clear(preview).append(icon('bowl', 28));
+        const src = picked ? Promise.resolve(URL.createObjectURL(picked)) : ctx.photoSrc(photoLink.value.trim() || saved);
+        src.then((s) => s && preview.append(h('img', { src: s, alt: '', referrerPolicy: 'no-referrer', on: { error: (e) => e.target.remove() } })));
+      };
+      const photoLink = input(photoKind(saved) === 'link' ? saved : '', { type: 'url', inputMode: 'url', placeholder: 'or paste an image link: https://…', 'aria-label': 'Image link' });
+      photoLink.addEventListener('change', () => {
+        picked = null;
+        showPreview();
+      });
+      const file = h('input', {
+        type: 'file',
+        accept: 'image/*',
+        hidden: true,
+        on: {
+          change: async (e) => {
+            const f = e.target.files?.[0];
+            if (!f) return;
+            try {
+              picked = await shrinkPhoto(f);
+              photoLink.value = '';
+              error.textContent = '';
+              showPreview();
+            } catch (err) {
+              error.textContent = `${err.message}. Try another one.`;
+            }
+          },
+        },
+      });
+      const photoField = h('div', { class: 'field' },
+        h('span', { class: 'field-label' }, 'Photo'),
+        h('div', { class: 'photo-pick' },
+          preview,
+          h('div', { class: 'photo-buttons' },
+            h('button', { type: 'button', class: 'btn', on: { click: () => file.click() } }, 'Choose a photo'),
+            h('button', {
+              type: 'button',
+              class: 'btn ghost',
+              on: {
+                click: () => {
+                  picked = null;
+                  saved = null;
+                  photoLink.value = '';
+                  showPreview();
+                },
+              },
+            }, 'Remove'))),
+        file,
+        photoLink);
+      showPreview();
+
+      const google = input(ratingText(idea?.google, 1), { inputMode: 'decimal', maxLength: 4, placeholder: '4.4', 'aria-label': 'Google rating' });
+      const tabelog = input(ratingText(idea?.tabelog, 2), { inputMode: 'decimal', maxLength: 4, placeholder: '3.65', 'aria-label': 'Tabelog rating' });
+
+      const booking = choiceChips({ label: 'Status', value: idea?.booking ?? '', options: BOOKING_INFO });
+      const opens = input(idea?.bookOpens, { maxLength: 160 });
+      const opensLabel = h('span', { class: 'field-label' });
+      const opensHint = h('span', { class: 'field-hint' });
+      const opensField = h('label', { class: 'field' }, opensLabel, opens, opensHint);
+      const bookOn = input(idea?.bookOn, { type: 'date' });
+      const whenField = field('Day to book', bookOn, 'When bookings open, or your own deadline. The tab flags it once the day comes.');
       const plan = h('textarea', { class: 'input', maxLength: 600, placeholder: 'Opens Tue 1 Dec, 4:00pm Sydney on omakase.in. Lunch or dinner, main counter' });
       plan.value = idea?.bookPlan || '';
-      // Target dates: one row each, first choice first.
+      const planField = field('How to book', plan, 'When seats open, where, which seating you want');
+
+      // Dates: one row each, first choice first. For a booked place, start the note with "Booked".
       const targetRows = h('div', { class: 'target-rows' });
       const targetRow = (t = {}) => {
-        const date = h('input', { class: 'input', type: 'date', value: t.date || '', 'aria-label': 'Date' });
+        const date = input(t.date, { type: 'date', 'aria-label': 'Date' });
         const meal = h('select', { class: 'input', 'aria-label': 'Meal' },
           h('option', { value: '' }, 'Any meal'),
           MEALS.map((m) => h('option', { value: m, selected: t.meal === m }, MEAL_LABELS[m])));
-        const time = h('input', { class: 'input', value: t.time || '', maxLength: 40, placeholder: 'Time (optional)', 'aria-label': 'Time', autocomplete: 'off' });
-        const tnote = h('input', { class: 'input', value: t.note || '', maxLength: 120, placeholder: 'Note (optional)', 'aria-label': 'Note', autocomplete: 'off' });
+        const time = input(t.time, { maxLength: 40, placeholder: 'Time (optional)', 'aria-label': 'Time' });
+        const tnote = input(t.note, { maxLength: 120, placeholder: 'Note (optional)', 'aria-label': 'Note' });
         const row = h('div', { class: 'target-row' }, date, meal, time, tnote,
           h('button', { type: 'button', class: 'icon-btn small', 'aria-label': 'Remove this date', on: { click: () => row.remove() } }, icon('close', 18)));
         row.read = () => (date.value ? { date: date.value, meal: meal.value || null, time: time.value.trim(), note: tnote.value.trim() } : null);
         targetRows.append(row);
       };
       targetsOf(idea).forEach(targetRow);
+      const targetsHint = h('span', { class: 'field-hint' });
       const targetsField = h('div', { class: 'field' },
-        h('span', { class: 'field-label' }, 'Target dates'),
+        h('span', { class: 'field-label' }, 'Dates'),
         targetRows,
         h('button', { type: 'button', class: 'book-add', on: { click: () => targetRow() } }, icon('plus', 16), 'Add a date'),
-        h('span', { class: 'field-hint' }, 'First choice first, then fallbacks. Rows without a date are dropped.'));
-      const planField = field('How to book', plan, 'The details for the To book list: when seats open, where, which seating you want');
-      // A date and a plan only matter while the place still needs booking.
-      const syncWhen = () => { whenField.hidden = opensField.hidden = planField.hidden = targetsField.hidden = ['booked', 'walk-in'].includes(booking.value); };
-      booking.addEventListener('click', syncWhen);
-      syncWhen();
+        targetsHint);
+
+      // Only show what matters for the status picked.
+      const syncStatus = () => {
+        const b = booking.value;
+        whenField.hidden = planField.hidden = b !== 'to-book';
+        opensField.hidden = b !== 'to-book' && b !== 'walk-in';
+        targetsField.hidden = b === '';
+        opensLabel.textContent = b === 'walk-in' ? 'Queue or ticket' : 'Bookings open';
+        opens.placeholder = b === 'walk-in' ? 'Ticket machine from 8:00, about 45 min wait' : 'Sat 16 Jan, 9:00 JST (11:00 Sydney) on TableCheck';
+        opensHint.textContent = b === 'walk-in' ? 'How the line works: tickets, wait times, best time to go' : 'One line: when and where seats open';
+        targetsHint.textContent = b === 'booked' ? 'The booked date, with "Booked" at the start of its note, e.g. "Booked — 18:00, counter"' : 'First choice first, then fallbacks. Rows without a date are dropped.';
+      };
+      booking.addEventListener('click', syncStatus);
+      syncStatus();
+
+      const hours = input(idea?.hours, { maxLength: 160, placeholder: '11:30–14:00, 17:30–21:00; closed Wed' });
+      const meals = toggleChips({ label: 'Good for', values: mealsOf(idea), options: MEALS.map((m) => ({ value: m, label: MEAL_LABELS[m] })) });
+      const maps = input(idea?.maps, { type: 'url', inputMode: 'url', placeholder: 'https://maps.app.goo.gl/…' });
+      const link = input(idea?.url, { type: 'url', inputMode: 'url', placeholder: 'https://tabelog.com/…' });
+      const note = h('textarea', { class: 'input', maxLength: 600, placeholder: 'What to order, anything else to remember' });
+      note.value = idea?.note || '';
+      const pkg = packageChips(trip, idea);
+      const mustGo = toggleChips({ label: 'Must-go', values: idea?.mustGo ? ['must'] : [], options: [{ value: 'must', label: 'Must-go' }] });
+
       const error = h('p', { class: 'lock-error', role: 'alert' });
       const save = async () => {
-        for (const [input, what] of [[maps, 'Maps links'], [link, 'Links']]) {
-          if (input.value.trim() && !safeUrl(input.value)) return (error.textContent = `${what} need to start with https://`);
+        error.textContent = '';
+        for (const [el, what] of [[maps, 'Maps links'], [link, 'Links'], [photoLink, 'Image links']]) {
+          if (el.value.trim() && !safeUrl(el.value)) return (error.textContent = `${what} need to start with https://`);
         }
+        const g = readRating(google);
+        const t = readRating(tabelog);
+        if (g.error || t.error) return (error.textContent = RATING_ERROR);
         const url = safeUrl(link.value);
         if (!title.value.trim() && !url) return (error.textContent = 'Add a name first.');
+        const b = booking.value || null;
+        const photo = safeUrl(photoLink.value) || (photoKind(saved) === 'file' ? saved : null);
         const fields = {
           title: title.value.trim() || hostLabel(url),
+          area: area.value.trim(),
+          city: city.value,
+          summary: summary.value.trim(),
+          photo,
+          google: g.value,
+          tabelog: t.value,
+          booking: b,
+          bookOn: b === 'to-book' ? bookOn.value || null : null,
+          bookOpens: opensField.hidden ? (idea?.bookOpens ?? '') : opens.value.trim(),
+          bookPlan: plan.value.trim(),
+          targets: [...targetRows.children].map((r) => r.read()).filter(Boolean),
+          hours: hours.value.trim(),
+          meals: meals.value,
           maps: safeUrl(maps.value),
           url,
           note: note.value.trim(),
-          city: city.value,
-          meals: meals.value,
-          hours: hours.value.trim(),
-          booking: booking.value || null,
-          bookOn: whenField.hidden ? null : bookOn.value || null,
-          bookOpens: opensField.hidden ? (idea?.bookOpens ?? '') : opens.value.trim(),
           mustGo: mustGo.value.includes('must'),
-          bookPlan: plan.value.trim(),
-          targets: [...targetRows.children].map((r) => r.read()).filter(Boolean),
           ...(pkg && { package: pkg.value }),
         };
         if (done) return;
@@ -100,23 +210,43 @@ export const foodSheet = (ctx, idea = null) => {
         if (idea) await ctx.commit({ type: 'editIdea', id: idea.id, fields });
         else {
           filter = 'all';
-          await ctx.commit({ type: 'addIdea', idea: { id: newFoodId, kind: 'food', ...fields } });
+          status = 'all';
+          await ctx.commit({ type: 'addIdea', idea: { id: foodId, kind: 'food', ...fields } });
+        }
+        if (picked) {
+          ctx.notify('Adding the photo…');
+          try {
+            const path = await ctx.uploadPhoto(foodId, picked, fields.title);
+            await ctx.commit({ type: 'editIdea', id: foodId, fields: { photo: path } });
+          } catch (err) {
+            ctx.notify(`Couldn't add the photo: ${err.message}`, 'warn');
+          }
         }
       };
+      const heading = (text) => h('h3', { class: 'sheet-sub' }, text);
       add(body,
         field('Name', title),
-        field('Google Maps link', maps, 'In Google Maps: Share, then Copy link. Leave empty to search by name.'),
-        field('Other link', link, 'Instagram, Tabelog, the restaurant site'),
-        h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'City'), city),
-        field('Opening hours', hours, 'As you would write it, with closed days'),
-        pkg && packageField(pkg),
-        h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Good for'), meals, h('span', { class: 'field-hint' }, 'Pick any that fit')),
-        h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Booking'), booking),
-        h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Must-go'), mustGo, h('span', { class: 'field-hint' }, 'Shows it in Booked & must-go at the top, even before it is booked')),
-        whenField,
+        h('div', { class: 'field-pair' },
+          field('Area', area, 'Neighbourhood: Ginza, Shinjuku, Gion'),
+          h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'City'), city)),
+        field('Description', summary, 'A line or two: what it is, what to order'),
+        photoField,
+        h('div', { class: 'field-pair ratings-pair' },
+          field('Google', google, 'Out of 5'),
+          field('Tabelog', tabelog, 'Out of 5. 3.5+ is very good')),
+        heading('Booking'),
+        h('div', { class: 'field' }, booking),
         opensField,
+        whenField,
         targetsField,
         planField,
+        heading('More'),
+        field('Opening hours', hours, 'With closed days'),
+        h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Good for'), meals),
+        field('Google Maps link', maps, 'In Google Maps: Share, then Copy link. Leave empty to search by name.'),
+        field('Other link', link, 'Tabelog, Instagram, the restaurant site'),
+        pkg && packageField(pkg),
+        h('div', { class: 'field' }, mustGo, h('span', { class: 'field-hint' }, 'Puts it near the top until you rank it yourself')),
         field('Note', note),
         error,
         h('div', { class: 'sheet-actions' },
@@ -137,163 +267,308 @@ export const foodSheet = (ctx, idea = null) => {
   });
 };
 
-const bookingCell = (ctx, idea) => {
+/* ---------- one place ---------- */
+
+const photoTile = (ctx, idea, n) => {
+  const tile = h('div', { class: 'food-photo' }, icon('bowl', 24), n > 0 && h('span', { class: 'fcard-rank', 'aria-label': `Number ${n}` }, String(n)));
+  if (idea.photo) {
+    ctx.photoSrc(idea.photo).then((src) => {
+      if (!src) return;
+      tile.prepend(h('img', { src, alt: '', loading: 'lazy', decoding: 'async', referrerPolicy: 'no-referrer', on: { error: (e) => e.target.remove() } }));
+    });
+  }
+  return tile;
+};
+
+const ratings = (idea) => {
+  const g = ratingOf(idea.google);
+  const t = ratingOf(idea.tabelog);
+  if (g === null && t === null) return null;
+  return h('p', { class: 'food-ratings' },
+    g !== null && h('span', { class: `rating${g >= 4.3 ? ' high' : ''}`, title: 'Google rating' }, h('b', {}, `★ ${g.toFixed(1)}`), ' Google'),
+    t !== null && h('span', { class: `rating${t >= 3.5 ? ' high' : ''}`, title: 'Tabelog rating' }, h('b', {}, t.toFixed(2)), ' Tabelog'));
+};
+
+const statusControl = (ctx, idea) => {
   const value = idea.booking ?? '';
   const label = BOOKING_INFO.find((b) => b.value === value)?.label || 'Not sure';
   if (ctx.readOnly) return h('span', { class: `food-status is-${value || 'unsure'}` }, label);
   return h('select', {
     class: `food-status is-${value || 'unsure'}`,
-    'aria-label': `Booking for ${idea.title || 'this place'}`,
+    'aria-label': `Status of ${idea.title || 'this place'}`,
     on: { change: (e) => ctx.commit({ type: 'editIdea', id: idea.id, fields: { booking: e.target.value || null } }) },
   }, BOOKING_INFO.map((b) => h('option', { value: b.value, selected: b.value === value }, b.label)));
 };
 
-const foodRow = (ctx, idea, today) => {
+const dateText = (t) => [formatDay(t.date), t.meal && MEAL_LABELS[t.meal], t.time].filter(Boolean).join(' · ');
+
+// The one line under the status: when to book, how the queue works, or when it's booked for.
+const statusNote = (idea, today) => {
+  const b = idea.booking ?? null;
+  const opens = idea.bookOpens?.trim();
+  if (b === 'booked') {
+    const d = bookedDates(idea)[0];
+    return h('span', { class: 'fcard-when' }, d ? dateText(d) : 'Date not added yet');
+  }
+  if (b === 'walk-in') return opens ? h('span', { class: 'fcard-when' }, icon('clock', 14), opens) : null;
+  if (b === 'to-book') {
+    return [whenBadge(idea, today), opens && h('span', { class: 'fcard-when' }, opens)];
+  }
+  return null;
+};
+
+const more = (ctx, idea, today, { sortable, ids }) => {
   const { trip } = ctx;
-  const map = mapLink(trip, idea);
-  const when = bookWhen(idea, today);
+  const booked = idea.booking === 'booked';
+  const dates = booked ? bookedDates(idea) : targetsOf(idea);
   const planned = plannedFor(trip, idea);
-  return h('tr', { class: 'food-row' },
-    h('td', { class: 'food-place' },
-      h('h3', { class: 'idea-title' }, idea.title || 'Untitled', idea.mustGo === true && h('span', { class: 'must-tag' }, 'Must-go')),
-      packageOf(trip, idea) && h('p', { class: 'food-pkg' }, `${packageOf(trip, idea).name} package`),
-      idea.note && h('p', { class: 'idea-note food-note' }, idea.note),
-      h('div', { class: 'food-links' }, map, linkChip(idea.url)),
-      planned.length > 0 && h('p', { class: 'idea-pinned' }, `Planned for ${planned.join(' and ')}`)),
-    h('td', { class: 'food-cell', dataset: { label: 'City' } }, cityOf(trip, idea.city)?.name || h('span', { class: 'food-none' }, 'Anywhere')),
-    h('td', { class: 'food-cell food-hours', dataset: { label: 'Hours' } },
-      idea.hours?.trim() ? h('span', {}, idea.hours.trim()) : h('span', { class: 'food-none' }, 'Not added'),
-      mealsText(idea) && h('span', { class: 'food-meals' }, `Good for ${mealsText(idea).toLowerCase()}`)),
-    h('td', { class: 'food-cell', dataset: { label: 'Booking' } }, bookingCell(ctx, idea)),
-    h('td', { class: 'food-cell', dataset: { label: 'When to book' } },
-      when.tone === 'none' ? h('span', { class: 'food-none' }, when.text || 'Not set') : whenBadge(idea, today)),
-    h('td', { class: 'food-actions' },
+  const pkg = packageOf(trip, idea);
+  const at = ids.indexOf(idea.id);
+  return h('div', { class: 'fcard-more' },
+    idea.summary?.trim() && h('p', { class: 'fcard-summary' }, idea.summary.trim()),
+    (idea.hours?.trim() || mealsText(idea)) && h('p', { class: 'fcard-hours' },
+      icon('clock', 15),
+      h('span', {}, [idea.hours?.trim(), mealsText(idea) && `Good for ${mealsText(idea).toLowerCase()}`].filter(Boolean).join('. '))),
+    dates.length > 0 && h('div', { class: 'book-targets' },
+      h('span', { class: 'book-label' }, booked ? 'Booked' : 'Target dates'),
+      h('ol', {}, dates.map((t, k) => h('li', { class: k && !booked ? 'fallback' : 'first' },
+        !booked && h('span', { class: 'target-tag' }, k ? 'Fallback' : 'Target'),
+        h('strong', {}, formatDay(t.date)),
+        t.meal && h('span', {}, MEAL_LABELS[t.meal]),
+        t.time && h('span', {}, t.time),
+        t.note && h('em', {}, t.note.replace(/^booked\s*[—–-]?\s*/i, '')))))),
+    booked && detailsList(ctx, idea.details),
+    !booked && idea.bookPlan?.trim() && h('div', { class: 'fcard-block' }, h('span', { class: 'book-label' }, 'How to book'), h('p', { class: 'book-plan' }, idea.bookPlan.trim())),
+    idea.note?.trim() && h('p', { class: 'fcard-note' }, idea.note.trim()),
+    pkg && h('p', { class: 'food-pkg' }, `${pkg.name} package`),
+    planned.length > 0 && h('p', { class: 'idea-pinned' }, `Planned for ${planned.join(' and ')}`),
+    h('div', { class: 'food-links' }, mapLink(trip, idea), linkChip(idea.url)),
+    h('div', { class: 'fcard-actions' },
       heartButton(ctx, idea),
       !ctx.readOnly && h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Plan it for a day', on: { click: () => pinSheet(ctx, idea) } }, icon('calendarPin', 20)),
-      !ctx.readOnly && h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Edit or delete', on: { click: () => foodSheet(ctx, idea) } }, icon('edit', 20))),
-  );
+      !ctx.readOnly && h('button', { type: 'button', class: 'icon-btn', 'aria-label': `Edit ${idea.title}`, on: { click: () => foodSheet(ctx, idea) } }, icon('edit', 20)),
+      sortable && !ctx.readOnly && at > 0 && h('button', {
+        type: 'button',
+        class: 'book-add',
+        on: { click: () => ctx.commit({ type: 'setFoodRank', ids: reorder(ids, idea.id, 'top'), moved: idea.id }) },
+      }, icon('up', 16), 'Move to #1')));
 };
 
-// One place in the To book list: its rank, when to book, the detailed plan, and buttons to change the order.
-const queueItem = (ctx, idea, n, ids, today) => {
-  const move = (dir) => ctx.commit({ type: 'setBookOrder', ids: reorder(ids, idea.id, dir), moved: idea.id });
-  const when = bookWhen(idea, today);
-  const btn = (name, label, dir, disabled = false) => h('button', { type: 'button', class: 'icon-btn small', 'aria-label': label, disabled, on: { click: () => move(dir) } }, icon(name, 18));
-  const plan = idea.bookPlan?.trim();
-  const targets = targetsOf(idea);
-  return h('li', { class: `book-item${n ? '' : ' unranked'}` },
-    h('span', { class: 'book-rank', 'aria-label': n ? `Choice ${n}` : 'Not ranked' }, n ? String(n) : '–'),
-    h('div', { class: 'book-body' },
-      h('div', { class: 'book-head' },
-        h('h4', { class: 'book-title' }, idea.title || 'Untitled'),
-        when.tone === 'none' ? null : whenBadge(idea, today)),
-      targets.length > 0 && h('div', { class: 'book-targets' },
-        h('span', { class: 'book-label' }, 'Target dates'),
-        h('ol', {}, targets.map((t, k) => h('li', { class: k ? 'fallback' : 'first' },
-          h('span', { class: 'target-tag' }, k ? 'Fallback' : 'Target'),
-          h('strong', {}, formatDay(t.date)),
-          t.meal && h('span', {}, MEAL_LABELS[t.meal]),
-          t.time && h('span', {}, t.time),
-          t.note && h('em', {}, t.note))))),
-      plan ? h('p', { class: 'book-plan' }, plan) : h('p', { class: 'book-plan food-none' }, 'No booking details yet. Edit the place to add when and how to book.'),
-      h('div', { class: 'food-links' }, linkChip(idea.url), mapLink(ctx.trip, idea))),
-    !ctx.readOnly && h('div', { class: 'book-moves' },
-      n
-        ? [btn('up', `Move ${idea.title} up`, 'up', n === 1), btn('down', `Move ${idea.title} down`, 'down', n === ids.length),
-          btn('close', `Take ${idea.title} out of the order`, 'remove')]
-        : h('button', { type: 'button', class: 'book-add', on: { click: () => move('add') } }, icon('plus', 16), 'Rank'),
-      h('button', { type: 'button', class: 'icon-btn small', 'aria-label': `Edit ${idea.title}`, on: { click: () => foodSheet(ctx, idea) } }, icon('edit', 18))));
+// opts: n (its number in the ranking, 0 for none), sortable, ids (the whole ranking), shown (ids on screen).
+const foodCard = (ctx, idea, today, opts) => {
+  const { trip } = ctx;
+  const isOpen = open.has(idea.id);
+  const where = [idea.area?.trim(), cityOf(trip, idea.city)?.name].filter(Boolean).join(', ');
+  const grip = opts.sortable && !ctx.readOnly && h('button', {
+    type: 'button',
+    class: 'fcard-grip',
+    dataset: { grip: idea.id },
+    'aria-label': `Move ${idea.title}: drag, or use the up and down arrow keys`,
+    on: {
+      pointerdown: (e) => startDrag(e, card, opts.onDrop),
+      keydown: (e) => {
+        const dir = { ArrowUp: 'up', ArrowDown: 'down' }[e.key];
+        if (!dir) return;
+        e.preventDefault();
+        const next = reorder(opts.shown, idea.id, dir);
+        if (next.join() === opts.shown.join()) return;
+        refocus = idea.id;
+        clearTimeout(refocusTimer);
+        refocusTimer = setTimeout(() => { refocus = null; }, 4000);
+        opts.onDrop(next, idea.id);
+      },
+    },
+  }, h('span', { class: 'grip-dots', 'aria-hidden': 'true' }));
+  const toggle = () => {
+    if (open.has(idea.id)) open.delete(idea.id);
+    else open.add(idea.id);
+    card.replaceWith(foodCard(ctx, idea, today, opts));
+  };
+  const card = h('li', {
+    class: `fcard is-${idea.booking || 'unsure'}${isOpen ? ' open' : ''}`,
+    dataset: { id: idea.id },
+    on: {
+      click: (e) => {
+        if (e.target.closest('a, select, input, button:not(.fcard-toggle), .fcard-more')) return;
+        if (!e.target.closest('.fcard-toggle')) toggle();
+      },
+    },
+  },
+  h('div', { class: 'fcard-row' },
+    grip,
+    photoTile(ctx, idea, opts.n),
+    h('div', { class: 'fcard-main' },
+      h('h3', { class: 'fcard-title' },
+        h('button', { type: 'button', class: 'fcard-toggle', 'aria-expanded': String(isOpen), on: { click: toggle } }, idea.title || 'Untitled'),
+        idea.mustGo === true && h('span', { class: 'must-tag' }, 'Must-go')),
+      where && h('p', { class: 'fcard-where' }, icon('pin', 13), where),
+      ratings(idea),
+      !isOpen && idea.summary?.trim() && h('p', { class: 'fcard-desc' }, idea.summary.trim()),
+      h('div', { class: 'fcard-status' }, statusControl(ctx, idea), statusNote(idea, today)))),
+  isOpen && more(ctx, idea, today, opts));
+  return card;
 };
 
-// One place in Booked & must-go: booked ones show the booked dates; the rest show target dates and
-// when bookings open (or that it is walk-in).
-const MUST_STATUS = { booked: 'Booked', 'walk-in': 'Walk-in', 'to-book': 'To book' };
-const dateLine = (t, k, tag) => h('li', { class: k ? 'fallback' : 'first' },
-  h('span', { class: 'target-tag' }, tag),
-  h('strong', {}, formatDay(t.date)),
-  t.meal && h('span', {}, MEAL_LABELS[t.meal]),
-  t.time && h('span', {}, t.time),
-  t.note && h('em', {}, t.note.replace(/^booked\s*[—–-]\s*/i, '')));
-const mustItem = (ctx, idea, today) => {
-  const booking = idea.booking ?? null;
-  const booked = booking === 'booked';
-  const dates = booked ? bookedDates(idea) : targetsOf(idea);
-  const opens = idea.bookOpens?.trim();
-  const on = typeof idea.bookOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(idea.bookOn) ? idea.bookOn : null;
-  let howLine = null;
-  if (booking === 'walk-in') howLine = opens || 'Walk-in, no booking. Queue on the day.';
-  else if (!booked) howLine = opens || (on ? `Book from ${formatShort(on)}` : 'Not known yet');
-  return h('li', { class: `must-item is-${booking || 'unsure'}` },
-    h('div', { class: 'book-head' },
-      h('h4', { class: 'book-title' }, idea.title || 'Untitled'),
-      h('span', { class: `must-status is-${booking || 'unsure'}` }, MUST_STATUS[booking] || 'Not sure'),
-      !booked && whenBadge(idea, today),
-      !ctx.readOnly && h('button', { type: 'button', class: 'icon-btn small must-edit', 'aria-label': `Edit ${idea.title}`, on: { click: () => foodSheet(ctx, idea) } }, icon('edit', 18))),
-    dates.length > 0
-      ? h('div', { class: 'book-targets' },
-        h('ol', {}, dates.map((t, k) => dateLine(t, booked ? 0 : k, booked ? 'Booked' : (k ? 'Fallback' : 'Target')))))
-      : h('p', { class: 'book-plan food-none' }, booked ? 'Booked date not added yet' : 'No target date yet'),
-    howLine && h('p', { class: 'must-how' }, h('span', { class: 'book-label' }, booking === 'walk-in' ? 'No booking' : 'Bookings open'), ' ', howLine),
-    idea.hours?.trim() && h('p', { class: 'must-hours' }, idea.hours.trim()),
-    h('div', { class: 'food-links' }, mapLink(ctx.trip, idea), linkChip(idea.url)));
+/* ---------- drag to reorder ---------- */
+
+const idsIn = (list) => [...list.children].map((c) => c.dataset.id);
+// The page scrolls inside an element (body), not always the window: find the one that scrolls.
+const scrollerOf = (el) => {
+  for (let n = el.parentElement; n; n = n.parentElement) {
+    const o = getComputedStyle(n).overflowY;
+    if ((o === 'auto' || o === 'scroll') && n.scrollHeight > n.clientHeight) return n;
+  }
+  return document.scrollingElement || document.documentElement;
 };
 
-const mustGoSection = (ctx, pool, today) => {
-  const list = mustGoList(pool);
+// Press the grip and drag: the card follows the finger, the others make room, and the page scrolls near the edges.
+function startDrag(e, card, onDrop) {
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  const list = card.parentElement;
+  const grip = e.currentTarget;
+  if (!list) return;
+  e.preventDefault();
+  grip.setPointerCapture?.(e.pointerId);
+  const before = idsIn(list);
+  const grab = e.clientY - card.getBoundingClientRect().top;
+  let y = e.clientY;
+  let frame = 0;
+  const scroller = scrollerOf(list);
+  card.classList.add('dragging');
+  list.classList.add('sorting');
+  const follow = () => {
+    card.style.transform = '';
+    card.style.transform = `translateY(${y - grab - card.getBoundingClientRect().top}px)`;
+  };
+  const place = () => {
+    const others = [...list.children].filter((c) => c !== card);
+    const next = others.find((c) => {
+      const r = c.getBoundingClientRect();
+      return y < r.top + r.height / 2;
+    }) || null;
+    if (card.nextElementSibling !== next) list.insertBefore(card, next);
+    follow();
+  };
+  const tick = () => {
+    const top = 90;
+    const bottom = window.innerHeight - 120;
+    const dy = y < top ? -Math.ceil((top - y) / 5) : y > bottom ? Math.ceil((y - bottom) / 5) : 0;
+    if (dy) {
+      scroller.scrollBy(0, dy);
+      place();
+    }
+    frame = requestAnimationFrame(tick);
+  };
+  const move = (ev) => {
+    y = ev.clientY;
+    place();
+  };
+  const end = (ev) => {
+    cancelAnimationFrame(frame);
+    grip.removeEventListener('pointermove', move);
+    grip.removeEventListener('pointerup', end);
+    grip.removeEventListener('pointercancel', end);
+    card.style.transform = '';
+    card.classList.remove('dragging');
+    list.classList.remove('sorting');
+    if (ev.type === 'pointercancel') {
+      for (const id of before) list.append([...list.children].find((c) => c.dataset.id === id));
+      return;
+    }
+    const after = idsIn(list);
+    if (after.join() !== before.join()) onDrop(after, card.dataset.id);
+  };
+  grip.addEventListener('pointermove', move);
+  grip.addEventListener('pointerup', end);
+  grip.addEventListener('pointercancel', end);
+  frame = requestAnimationFrame(tick);
+}
+
+/* ---------- sections ---------- */
+
+const soonSection = (ctx, pool, today) => {
+  const list = bookSoon(pool, today);
   if (!list.length) return null;
-  return h('section', { class: 'book-queue must-go', 'aria-label': 'Booked and must-go' },
-    h('div', { class: 'section-head' },
-      h('h3', { class: 'section-title small' }, 'Booked & must-go'),
-      h('p', { class: 'section-sub' }, 'Must-gos by date, booked ones at the bottom')),
-    h('ul', { class: 'book-list' }, list.map((i) => mustItem(ctx, i, today))));
+  return h('section', { class: 'food-soon', 'aria-label': 'Book soon' },
+    h('h3', { class: 'food-soon-title' }, icon('clock', 16), 'Book soon'),
+    h('ul', {}, list.map((i) => h('li', {},
+      h('strong', {}, i.title || 'Untitled'),
+      whenBadge(i, today),
+      i.bookOpens?.trim() && h('span', { class: 'fcard-when' }, i.bookOpens.trim())))));
 };
 
-const bookingSection = (ctx, pool, today) => {
-  const { ranked, unranked } = bookingQueue(pool);
-  if (!ranked.length && !unranked.length) return null;
-  const ids = ranked.map((i) => i.id);
-  return h('section', { class: 'book-queue', 'aria-label': 'To book' },
+const bookedSection = (ctx, pool, today) => {
+  const list = bookedFood(pool);
+  if (!list.length) return null;
+  return h('section', { class: 'food-section', 'aria-label': 'Booked' },
     h('div', { class: 'section-head' },
-      h('h3', { class: 'section-title small' }, 'To book'),
-      h('p', { class: 'section-sub' }, ranked.length ? 'In order of preference' : 'Tap Rank to set your order')),
-    ranked.length > 0 && h('ol', { class: 'book-list' }, ranked.map((i, k) => queueItem(ctx, i, k + 1, ids, today))),
-    unranked.length > 0 && h('p', { class: 'book-sub' }, ranked.length ? 'Not ranked yet' : 'Still to book'),
-    unranked.length > 0 && h('ul', { class: 'book-list' }, unranked.map((i) => queueItem(ctx, i, 0, ids, today))));
+      h('h3', { class: 'section-title small' }, `Booked · ${list.length}`),
+      h('p', { class: 'section-sub' }, 'By date. Tap one for the booking details')),
+    h('ul', { class: 'fcard-list' }, list.map((i) => foodCard(ctx, i, today, { n: 0, sortable: false, ids: [], shown: [] }))));
+};
+
+const rankingSection = (ctx, pool, today) => {
+  const ranking = foodRanking(pool);
+  const ids = ranking.map((i) => i.id);
+  const inStatus = (i) => status === 'all' || (i.booking ?? '') === status;
+  const shownList = ranking.filter(inStatus);
+  const shown = shownList.map((i) => i.id);
+  const onDrop = (newShown, moved) => ctx.commit({ type: 'setFoodRank', ids: mergeOrder(ids, newShown), moved });
+  const count = (v) => ranking.filter((i) => v === 'all' || (i.booking ?? '') === v).length;
+  const chips = h('div', { class: 'chips food-filters', role: 'group', 'aria-label': 'Show' },
+    STATUS_FILTERS.filter((f) => f.value === 'all' || count(f.value) > 0).map((f) => h('button', {
+      type: 'button',
+      class: 'chip',
+      'aria-pressed': String(status === f.value),
+      on: {
+        click: () => {
+          status = f.value;
+          ctx.go('food');
+        },
+      },
+    }, `${f.label} ${count(f.value)}`)));
+  return h('section', { class: 'food-section', 'aria-label': 'Our ranking' },
+    h('div', { class: 'section-head' },
+      h('h3', { class: 'section-title small' }, 'Our ranking'),
+      h('p', { class: 'section-sub' }, ctx.readOnly ? 'Favourites first' : 'Favourites first. Drag the dots to move a place up or down')),
+    ranking.length > 0 && chips,
+    shownList.length
+      ? h('ol', { class: 'fcard-list' }, shownList.map((i) => foodCard(ctx, i, today, { n: ids.indexOf(i.id) + 1, sortable: true, ids, shown, onDrop })))
+      : h('div', { class: 'empty' }, h('strong', {}, ranking.length ? 'Nothing here with that status' : 'Nothing left to rank'), 'Add a place, or pick another filter.'));
 };
 
 export const render = ({ main: root, rail }, ctx) => {
   const { trip } = ctx;
-  const pool = trip.ideas.filter(isFood);
+  const all = trip.ideas.filter(isFood);
   if (filter !== 'all' && !trip.cities.some((c) => c.id === filter)) filter = 'all';
   const draw = () => {
     clear(root);
     clear(rail);
     const today = todayIso();
-    const shown = foodOrder(pool.filter((i) => filter === 'all' || i.city === filter));
-    add(rail, cityRail(trip, pool, filter, (value) => {
+    const pool = all.filter((i) => filter === 'all' || i.city === filter);
+    add(rail, cityRail(trip, all, filter, (value) => {
       filter = value;
       draw();
       [...rail.querySelectorAll('.rail-filter')].find((b) => b.dataset.filter === value)?.focus();
     }));
     add(root,
-      h('div', { class: 'section-head' },
-        h('h2', { class: 'section-title' }, 'Food'),
-        h('p', { class: 'section-sub' }, foodSummary(pool))),
-      notesFor(trip, 'food').length > 0 && h('div', { class: 'notes food-notes' }, notesFor(trip, 'food').map(noteCard)),
-      mustGoSection(ctx, pool, today),
-      bookingSection(ctx, pool, today),
-      h('h3', { class: 'section-title small food-all' }, 'All places'),
-      !ctx.readOnly && h('button', { type: 'button', class: 'add-wide', on: { click: () => foodSheet(ctx) } }, icon('plus'), 'Add a place to eat'),
-      shown.length
-        ? h('table', { class: 'food-table' },
-          h('thead', {}, h('tr', {},
-            ...['Place', 'City', 'Hours', 'Booking', 'When to book'].map((t) => h('th', { scope: 'col' }, t)),
-            h('th', { scope: 'col' }, h('span', { class: 'sr-only' }, 'Actions')))),
-          h('tbody', {}, shown.map((i) => foodRow(ctx, i, today))))
+      h('div', { class: 'section-head food-head' },
+        h('div', {},
+          h('h2', { class: 'section-title' }, 'Food'),
+          h('p', { class: 'section-sub' }, foodSummary(pool))),
+        !ctx.readOnly && h('button', { type: 'button', class: 'btn primary food-add', on: { click: () => foodSheet(ctx) } }, icon('plus', 18), 'Add')),
+      notesFor(trip, 'food').length > 0 && h('details', { class: 'food-tips' },
+        h('summary', {}, icon('sparkle', 16), `Booking tips · ${notesFor(trip, 'food').length}`),
+        h('div', { class: 'notes food-notes' }, notesFor(trip, 'food').map(noteCard))),
+      soonSection(ctx, pool, today),
+      pool.length
+        ? [bookedSection(ctx, pool, today), rankingSection(ctx, pool, today)]
         : h('div', { class: 'empty' },
           h('strong', {}, filter === 'all' ? 'No places to eat yet' : `Nothing to eat in ${cityOf(trip, filter)?.name || ''} yet`),
-          'Add a ramen shop, a sushi counter or a cafe, with its Maps link, the meals it suits and when to book.'),
+          'Add a ramen shop, a sushi counter or a cafe, with a photo, its ratings and whether it needs booking.'),
     );
+    // The tab draws twice after a move (at once, then once saved): keep the grip focused both times.
+    if (refocus) root.querySelector(`[data-grip="${CSS.escape(refocus)}"]`)?.focus({ preventScroll: true });
   };
   draw();
 };
