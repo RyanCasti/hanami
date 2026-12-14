@@ -149,6 +149,11 @@ const render = () => {
   const tab = TABS.find((t) => t.id === state.tab) || TABS[0];
   const main = $('view');
   const rail = $('rail');
+  // Redrawing the same tab (after a save, a drag or a sync) keeps the page where it was. Holding the
+  // old height while the tab is rebuilt stops the browser, Safari above all, jumping back to the top.
+  const same = main.dataset.tab === tab.id;
+  const scrolled = same ? [document.scrollingElement, document.body].filter(Boolean).map((el) => [el, el.scrollTop]) : [];
+  if (same) main.style.minHeight = `${main.offsetHeight}px`;
   main.dataset.tab = tab.id;
   rail.dataset.tab = tab.id;
   rail.setAttribute('aria-label', tab.rail);
@@ -166,6 +171,14 @@ const render = () => {
       `Something in the trip file doesn't fit here (${err.message}). The other tabs may still work. Run tools/check-trip.js on trip.json to find it.`));
   }
   state.tabArg = null;
+  for (const [el, top] of scrolled) if (el.scrollTop !== top) el.scrollTop = top;
+  main.style.minHeight = '';
+};
+
+// Typing in the page itself (a rank number, say): a sync that redraws would throw the text away.
+const typingInView = () => {
+  const el = document.activeElement;
+  return Boolean(el && $('view').contains(el) && el.matches('input, textarea, select, [contenteditable="true"]'));
 };
 
 function go(tab, arg = null) {
@@ -229,7 +242,7 @@ function commit(op) {
 const sync = ({ force = false } = {}) => {
   const run = async () => {
     if (!state.store) return 'locked';
-    if (!force && (document.visibilityState !== 'visible' || document.querySelector('dialog.sheet[open]'))) return 'skipped';
+    if (!force && (document.visibilityState !== 'visible' || document.querySelector('dialog.sheet[open]') || typingInView())) return 'skipped';
     if (state.pending.length) return 'skipped';
     try {
       const { trip, sha } = await state.store.load();
@@ -532,7 +545,17 @@ function showSettingsButton() {
 const registerOffline = () => {
   const wanted = mode === 'github' || new URLSearchParams(location.search).has('sw');
   if (!wanted || !('serviceWorker' in navigator)) return;
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  // A phone app left open can run an old version for days. Look for a new one each time the app comes
+  // back to the front; once it has taken over, reload the next time the app is opened again.
+  const hadOne = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadOne) state.updateReady = true;
+  });
+  navigator.serviceWorker.register('sw.js').then((reg) => {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') reg.update().catch(() => {});
+    });
+  }).catch(() => {});
 };
 
 const boot = () => {
@@ -547,6 +570,10 @@ const boot = () => {
   $('settings-btn').addEventListener('click', () => state.trip && openSettings());
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;
+    if (state.updateReady && !state.pending.length && !document.querySelector('dialog.sheet[open]')) {
+      location.reload();
+      return;
+    }
     if (state.trip && state.renderedOn !== todayIso()) {
       days.resetDay();
       render();
