@@ -273,7 +273,7 @@ export const foodSheet = (ctx, idea = null) => {
 // and the ones from that number down shift one down.
 const rankBadge = (ctx, idea, n, opts) => {
   if (!(n > 0)) return null;
-  if (!opts.sortable || ctx.readOnly) return h('span', { class: 'fcard-rank', 'aria-label': `Number ${n}` }, String(n));
+  if (!opts.rankable || ctx.readOnly) return h('span', { class: 'fcard-rank', 'aria-label': `Number ${n}` }, String(n));
   const badge = h('button', {
     type: 'button',
     class: 'fcard-rank',
@@ -361,7 +361,7 @@ const statusNote = (idea, today) => {
   return null;
 };
 
-const more = (ctx, idea, today, { sortable, ids, city }) => {
+const more = (ctx, idea, today, { rankable, ids, city }) => {
   const { trip } = ctx;
   const booked = idea.booking === 'booked';
   const dates = booked ? bookedDates(idea) : targetsOf(idea);
@@ -402,14 +402,15 @@ const more = (ctx, idea, today, { sortable, ids, city }) => {
           },
         },
       }, icon('trash', 20)),
-      sortable && !ctx.readOnly && at > 0 && h('button', {
+      rankable && !ctx.readOnly && at > 0 && h('button', {
         type: 'button',
         class: 'book-add',
         on: { click: () => ctx.commit({ type: 'setFoodRank', ids: reorder(ids, idea.id, 'top'), moved: idea.id, city }) },
       }, icon('up', 16), 'Move to #1')));
 };
 
-// opts: n (its number in the ranking, 0 for none), sortable, ids (the whole ranking), shown (ids on screen).
+// opts: n (its number in the ranking, 0 for none), sortable (drag it), rankable (type its number, Move to #1),
+// ids (the whole ranking), shown (ids on screen).
 const foodCard = (ctx, idea, today, opts) => {
   const { trip } = ctx;
   const isOpen = open.has(idea.id);
@@ -558,7 +559,7 @@ const bookedSection = (ctx, pool, today) => {
     h('div', { class: 'section-head' },
       h('h3', { class: 'section-title small' }, `Booked · ${list.length}`),
       h('p', { class: 'section-sub' }, 'By date. Tap one for the booking details')),
-    h('ul', { class: 'fcard-list' }, list.map((i) => foodCard(ctx, i, today, { n: 0, sortable: false, ids: [], shown: [] }))));
+    h('ul', { class: 'fcard-list' }, list.map((i) => foodCard(ctx, i, today, { n: 0, sortable: false, rankable: false, ids: [], shown: [] }))));
 };
 
 // Each city has its own ranking, numbered from 1, with a switch between them. Places in no known city
@@ -624,7 +625,8 @@ const rankingSection = (ctx, pool, today) => {
         },
       },
     }, x.label)));
-  const sub = !ours ? `Highest ${byName} rating first, unrated last. The numbers are still your ranking.`
+  const sub = !ours ? ctx.readOnly ? `Highest ${byName} rating first, unrated last. The numbers are your ranking.`
+    : `Highest ${byName} rating first, unrated last. The numbers are your ranking: tap one to change it.`
     : ctx.readOnly ? 'Favourites first' : 'Favourites first. Drag the dots, or tap a number and type where it should go';
   return h('section', { class: 'food-section', 'aria-label': 'Our ranking' },
     h('div', { class: 'section-head' },
@@ -634,7 +636,7 @@ const rankingSection = (ctx, pool, today) => {
     ranking.length > 1 && sorts,
     ranking.length > 0 && chips,
     shownList.length
-      ? h('ol', { class: 'fcard-list' }, shownList.map((i) => foodCard(ctx, i, today, { n: ids.indexOf(i.id) + 1, sortable: ours, ids, shown, onDrop, city })))
+      ? h('ol', { class: 'fcard-list' }, shownList.map((i) => foodCard(ctx, i, today, { n: ids.indexOf(i.id) + 1, sortable: ours, rankable: true, ids, shown, onDrop, city })))
       : h('div', { class: 'empty' }, h('strong', {}, ranking.length ? 'Nothing here with that status' : 'Nothing left to rank'), 'Add a place, or pick another filter.'));
 };
 
