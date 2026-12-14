@@ -4,7 +4,7 @@ import { normalize } from '../js/model.js';
 import { TODO_GROUPS } from '../js/model.js';
 import {
   titleWords, datesLine, dayGroups, daySubtitle, ideaFilters,
-  foodMapUrl, bookWhen, foodOrder, foodSummary, reorder, targetsOf, bookedDates, bookedFood, foodRanking, mergeOrder, moveToRank, bookSoon, ratingOf, ratingText, dayMeals, mealChoices, mealsText,
+  foodMapUrl, bookWhen, foodOrder, foodSummary, reorder, targetsOf, bookedDates, bookedFood, foodRanking, mergeOrder, moveToRank, bookSoon, ratingOf, ratingText, sortByRating, dayMeals, mealChoices, mealsText,
   TODO_LABELS, todoSummary, stayGroupLabel, stayIndex, stayMapUrl, notesFor, stayTimeline,
 } from '../js/journal.js';
 
@@ -260,6 +260,19 @@ test('foodRanking: not-booked places, ranked ones in order, then hearted ones, t
     { id: 'g', booking: 'to-book', rank: 0 },
   ];
   assert.deepEqual(foodRanking(list).map((x) => x.id), ['d', 'a', 'f', 'g', 'e', 'b']);
+});
+
+test('sortByRating: highest first, unrated last, ties keep their order; our order leaves it alone', () => {
+  const list = [
+    { id: 'a', tabelog: 3.5, google: 4.1 },
+    { id: 'b' },
+    { id: 'c', tabelog: '3.72', google: 4.6 },
+    { id: 'd', tabelog: 3.5 },
+    { id: 'e', tabelog: 9, google: 4.1 },
+  ];
+  assert.deepEqual(sortByRating(list, 'tabelog').map((x) => x.id), ['c', 'a', 'd', 'b', 'e']);
+  assert.deepEqual(sortByRating(list, 'google').map((x) => x.id), ['c', 'a', 'e', 'b', 'd']);
+  assert.deepEqual(sortByRating(list, 'ours').map((x) => x.id), ['a', 'b', 'c', 'd', 'e']);
 });
 
 test('bookedFood: booked places by their booked date, undated last', () => {

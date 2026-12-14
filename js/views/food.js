@@ -12,6 +12,7 @@ import { packageOf } from '../packages.js';
 import {
   isFood, bookWhen, foodSummary, targetsOf, bookedDates, mealsOf, mealsText, MEAL_LABELS, notesFor,
   bookedFood, foodRanking, mergeOrder, reorder, moveToRank, bookSoon, ratingOf, ratingText,
+  FOOD_SORTS, sortByRating,
 } from '../journal.js';
 import { noteCard, detailsList } from './stays.js';
 import { whenBadge, mapLink } from './meals.js';
@@ -28,6 +29,7 @@ const STATUS_FILTERS = [{ value: 'all', label: 'All' }, ...BOOKING_INFO.filter((
 
 let filter = 'all'; // city
 let status = 'all'; // booking status in the ranking
+let sortBy = 'ours'; // the ranking's order: ours, or highest Tabelog / Google first
 let rankCity = null; // whose ranking shows: a city id, or 'other' (null: the first city with places)
 const open = new Set(); // cards showing their details
 let refocus = null; // after a keyboard move, the grip to focus again
@@ -577,8 +579,10 @@ const rankingSection = (ctx, pool, today) => {
   const city = group.key === OTHER ? null : group.key;
   const ids = ranking.map((i) => i.id);
   const inStatus = (i) => status === 'all' || (i.booking ?? '') === status;
-  const shownList = ranking.filter(inStatus);
+  const ours = sortBy === 'ours';
+  const shownList = sortByRating(ranking.filter(inStatus), sortBy);
   const shown = shownList.map((i) => i.id);
+  const byName = FOOD_SORTS.find((x) => x.value === sortBy)?.label;
   const onDrop = (newShown, moved) => ctx.commit({ type: 'setFoodRank', ids: mergeOrder(ids, newShown), moved, city });
   const count = (v) => ranking.filter((i) => v === 'all' || (i.booking ?? '') === v).length;
   const cities = groups.length > 1 && h('div', { class: 'food-cities', role: 'group', 'aria-label': 'Which city' },
@@ -606,14 +610,31 @@ const rankingSection = (ctx, pool, today) => {
         },
       },
     }, `${f.label} ${count(f.value)}`)));
+  const sorts = h('div', { class: 'food-sort', role: 'group', 'aria-label': 'Sort by' },
+    h('span', { class: 'food-sort-label' }, 'Sort'),
+    FOOD_SORTS.map((x) => h('button', {
+      type: 'button',
+      class: 'food-city food-sort-btn',
+      'aria-pressed': String(sortBy === x.value),
+      on: {
+        click: () => {
+          if (sortBy === x.value) return;
+          sortBy = x.value;
+          ctx.go('food');
+        },
+      },
+    }, x.label)));
+  const sub = !ours ? `Highest ${byName} rating first, unrated last. The numbers are still your ranking.`
+    : ctx.readOnly ? 'Favourites first' : 'Favourites first. Drag the dots, or tap a number and type where it should go';
   return h('section', { class: 'food-section', 'aria-label': 'Our ranking' },
     h('div', { class: 'section-head' },
       h('h3', { class: 'section-title small' }, groups.length > 1 || group.key === OTHER ? 'Our ranking' : `Our ${group.name} ranking`),
-      h('p', { class: 'section-sub' }, ctx.readOnly ? 'Favourites first' : 'Favourites first. Drag the dots, or tap a number and type where it should go')),
+      h('p', { class: 'section-sub' }, sub)),
     cities,
+    ranking.length > 1 && sorts,
     ranking.length > 0 && chips,
     shownList.length
-      ? h('ol', { class: 'fcard-list' }, shownList.map((i) => foodCard(ctx, i, today, { n: ids.indexOf(i.id) + 1, sortable: true, ids, shown, onDrop, city })))
+      ? h('ol', { class: 'fcard-list' }, shownList.map((i) => foodCard(ctx, i, today, { n: ids.indexOf(i.id) + 1, sortable: ours, ids, shown, onDrop, city })))
       : h('div', { class: 'empty' }, h('strong', {}, ranking.length ? 'Nothing here with that status' : 'Nothing left to rank'), 'Add a place, or pick another filter.'));
 };
 
