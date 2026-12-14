@@ -259,18 +259,34 @@ export const ratingOf = (v) => {
   const n = typeof v === 'string' ? Number(v.trim()) : v;
   return typeof n === 'number' && Number.isFinite(n) && n > 0 && n <= 5 ? Math.round(n * 100) / 100 : null;
 };
-// Ways to sort the Food ranking: our own order, or highest Tabelog / Google rating first.
+// Ways to sort the Food ranking: our own order, highest Tabelog / Google rating first, or both ranks combined.
 export const FOOD_SORTS = [
   { value: 'ours', label: 'Our order' },
   { value: 'tabelog', label: 'Tabelog' },
   { value: 'google', label: 'Google' },
+  { value: 'hybrid', label: 'Hybrid' },
 ];
-// The list by one rating ('tabelog' or 'google'), highest first. Places without that rating go last;
-// ties and unrated places keep the order they came in (our ranking). Any other key leaves the list as it is.
+// Each place's position by one rating, best first: 1, 2, 2, 4 (ties share). Unrated places get null.
+const ratingRanks = (list, key) => {
+  const r = list.map((idea) => ratingOf(idea?.[key]));
+  return r.map((v) => (v === null ? null : 1 + r.filter((o) => o !== null && o > v).length));
+};
+// The list sorted, best first. 'tabelog' / 'google': by that rating, places without it last.
+// 'hybrid': by the average of its Tabelog and Google positions in this list; a missing rating counts as
+// one place below the last rated one, and places with neither go last. Ties keep the order they came in
+// (our ranking). Any other key leaves the list as it is.
 export const sortByRating = (list, key) => {
-  if (key !== 'tabelog' && key !== 'google') return [...list];
-  return list.map((idea, i) => ({ idea, i, r: ratingOf(idea?.[key]) }))
-    .sort((a, b) => (a.r === null) - (b.r === null) || (b.r ?? 0) - (a.r ?? 0) || a.i - b.i)
+  let score;
+  if (key === 'tabelog' || key === 'google') score = list.map((idea) => ratingOf(idea?.[key])).map((r) => (r === null ? null : -r));
+  else if (key === 'hybrid') {
+    const t = ratingRanks(list, 'tabelog');
+    const g = ratingRanks(list, 'google');
+    const tLast = t.filter((x) => x !== null).length + 1;
+    const gLast = g.filter((x) => x !== null).length + 1;
+    score = list.map((_, i) => (t[i] === null && g[i] === null ? null : ((t[i] ?? tLast) + (g[i] ?? gLast)) / 2));
+  } else return [...list];
+  return list.map((idea, i) => ({ idea, i, s: score[i] }))
+    .sort((a, b) => (a.s === null) - (b.s === null) || (a.s ?? 0) - (b.s ?? 0) || a.i - b.i)
     .map((x) => x.idea);
 };
 // Tidy text for a rating box: '4.4', '3.72'. Ratings are typed with one or two decimals.

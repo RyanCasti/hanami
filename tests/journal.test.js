@@ -275,6 +275,18 @@ test('sortByRating: highest first, unrated last, ties keep their order; our orde
   assert.deepEqual(sortByRating(list, 'ours').map((x) => x.id), ['a', 'b', 'c', 'd', 'e']);
 });
 
+test('sortByRating hybrid: average of the Tabelog and Google positions, a missing rating counts as last', () => {
+  const list = [
+    { id: 'a', tabelog: 3.9, google: 4.0 }, // Tabelog 2nd, Google 3rd → 2.5
+    { id: 'b', tabelog: 3.5, google: 4.6 }, // Tabelog 4th, Google 1st → 2.5 (ties keep our order)
+    { id: 'c', tabelog: 3.6, google: 4.2 }, // Tabelog 3rd, Google 2nd → 2.5
+    { id: 'd', tabelog: 3.95 }, // Tabelog 1st, no Google (counts as 5th) → 3
+    { id: 'e' }, // neither: last
+    { id: 'f', google: 3.5 }, // no Tabelog (counts as 5th), Google 4th → 4.5
+  ];
+  assert.deepEqual(sortByRating(list, 'hybrid').map((x) => x.id), ['a', 'b', 'c', 'd', 'f', 'e']);
+});
+
 test('bookedFood: booked places by their booked date, undated last', () => {
   const list = [
     { id: 'a', booking: 'booked' },

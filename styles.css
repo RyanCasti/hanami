@@ -1015,7 +1015,7 @@ span.pkg-day { cursor: default; }
   border: 1px solid var(--line); border-radius: 6px; background: var(--paper-solid);
 }
 .food-sort-label { padding: 0 8px 0 9px; font: 500 10px/1 var(--sans); letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-2); }
-.food-sort-btn { min-height: 34px; font: 500 14px/1 var(--sans); }
+.food-sort-btn { min-height: 34px; padding: 0 6px; font: 500 14px/1 var(--sans); }
 
 /* Book soon: the few places whose booking day is close, so nothing slips. */
 .food-soon { margin-bottom: 22px; padding: 12px 16px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--amber) 35%, transparent); background: color-mix(in srgb, var(--amber) 7%, var(--paper-solid)); }

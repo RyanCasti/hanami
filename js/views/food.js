@@ -625,8 +625,10 @@ const rankingSection = (ctx, pool, today) => {
         },
       },
     }, x.label)));
-  const sub = !ours ? ctx.readOnly ? `Highest ${byName} rating first, unrated last. The numbers are your ranking.`
-    : `Highest ${byName} rating first, unrated last. The numbers are your ranking: tap one to change it.`
+  const how = sortBy === 'hybrid' ? 'Tabelog and Google positions averaged, best first. A missing rating counts as last'
+    : `Highest ${byName} rating first, unrated last`;
+  const sub = !ours ? ctx.readOnly ? `${how}. The numbers are your ranking.`
+    : `${how}. The numbers are your ranking: tap one to change it.`
     : ctx.readOnly ? 'Favourites first' : 'Favourites first. Drag the dots, or tap a number and type where it should go';
   return h('section', { class: 'food-section', 'aria-label': 'Our ranking' },
     h('div', { class: 'section-head' },
