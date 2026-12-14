@@ -1,7 +1,7 @@
 import { todayIso, formatDay } from './dates.js';
 import { GROUPS, STATUSES, personName } from './model.js';
 
-const IDEA_FIELDS = ['title', 'url', 'note', 'city', 'kind', 'maps', 'booking', 'bookOn', 'meals', 'hours', 'bookPlan', 'targets', 'mustGo', 'bookOpens', 'package', 'summary', 'area', 'google', 'tabelog', 'photo'];
+const IDEA_FIELDS = ['title', 'url', 'note', 'city', 'kind', 'maps', 'booking', 'bookOn', 'meals', 'hours', 'bookPlan', 'targets', 'bookOpens', 'package', 'summary', 'area', 'google', 'tabelog', 'photo'];
 const BOOKING_WORDS = { 'walk-in': 'no booking needed', 'to-book': 'to book', booked: 'booked' };
 const STAY_FIELDS = ['group', 'name', 'area', 'why', 'url'];
 const STATUS_VERBS = {

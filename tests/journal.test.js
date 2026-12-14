@@ -249,17 +249,17 @@ test('notesFor puts tab "food" notes on Food and every other note on Stays', () 
   assert.equal(stayIndex(onlyFood).some((s) => s.id === 'notes'), false);
 });
 
-test('foodRanking: not-booked places, ranked ones in order, then must-gos, hearted ones, then the rest', () => {
+test('foodRanking: not-booked places, ranked ones in order, then hearted ones, then the rest', () => {
   const list = [
     { id: 'a', booking: 'to-book', rank: 2 },
     { id: 'b', booking: 'walk-in' },
     { id: 'c', booking: 'booked', rank: 1 },
     { id: 'd', booking: null, rank: 1 },
-    { id: 'e', booking: 'walk-in', mustGo: true },
+    { id: 'e', booking: 'walk-in' },
     { id: 'f', booking: 'walk-in', hearts: ['p1'] },
     { id: 'g', booking: 'to-book', rank: 0 },
   ];
-  assert.deepEqual(foodRanking(list).map((x) => x.id), ['d', 'a', 'e', 'f', 'g', 'b']);
+  assert.deepEqual(foodRanking(list).map((x) => x.id), ['d', 'a', 'f', 'g', 'e', 'b']);
 });
 
 test('bookedFood: booked places by their booked date, undated last', () => {

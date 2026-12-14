@@ -169,7 +169,6 @@ export const foodSheet = (ctx, idea = null) => {
       const note = h('textarea', { class: 'input', maxLength: 600, placeholder: 'What to order, anything else to remember' });
       note.value = idea?.note || '';
       const pkg = packageChips(trip, idea);
-      const mustGo = toggleChips({ label: 'Must-go', values: idea?.mustGo ? ['must'] : [], options: [{ value: 'must', label: 'Must-go' }] });
 
       const error = h('p', { class: 'lock-error', role: 'alert' });
       const save = async () => {
@@ -202,7 +201,6 @@ export const foodSheet = (ctx, idea = null) => {
           maps: safeUrl(maps.value),
           url,
           note: note.value.trim(),
-          mustGo: mustGo.value.includes('must'),
           ...(pkg && { package: pkg.value }),
         };
         if (done) return;
@@ -247,7 +245,6 @@ export const foodSheet = (ctx, idea = null) => {
         field('Google Maps link', maps, 'In Google Maps: Share, then Copy link. Leave empty to search by name.'),
         field('Other link', link, 'Tabelog, Instagram, the restaurant site'),
         pkg && packageField(pkg),
-        h('div', { class: 'field' }, mustGo, h('span', { class: 'field-hint' }, 'Puts it near the top until you rank it yourself')),
         field('Note', note),
         error,
         h('div', { class: 'sheet-actions' },
@@ -392,6 +389,17 @@ const more = (ctx, idea, today, { sortable, ids, city }) => {
       heartButton(ctx, idea),
       !ctx.readOnly && h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Plan it for a day', on: { click: () => pinSheet(ctx, idea) } }, icon('calendarPin', 20)),
       !ctx.readOnly && h('button', { type: 'button', class: 'icon-btn', 'aria-label': `Edit ${idea.title}`, on: { click: () => foodSheet(ctx, idea) } }, icon('edit', 20)),
+      !ctx.readOnly && h('button', {
+        type: 'button',
+        class: 'icon-btn',
+        'aria-label': `Delete ${idea.title}`,
+        on: {
+          click: async () => {
+            const ok = await confirmSheet({ title: 'Delete this place?', text: `"${idea.title}" will be removed for both of you.`, confirmLabel: 'Delete', danger: true });
+            if (ok) await ctx.commit({ type: 'deleteIdea', id: idea.id });
+          },
+        },
+      }, icon('trash', 20)),
       sortable && !ctx.readOnly && at > 0 && h('button', {
         type: 'button',
         class: 'book-add',
@@ -444,8 +452,7 @@ const foodCard = (ctx, idea, today, opts) => {
     photoTile(ctx, idea, opts.n, opts),
     h('div', { class: 'fcard-main' },
       h('h3', { class: 'fcard-title' },
-        h('button', { type: 'button', class: 'fcard-toggle', 'aria-expanded': String(isOpen), on: { click: toggle } }, idea.title || 'Untitled'),
-        idea.mustGo === true && h('span', { class: 'must-tag' }, 'Must-go')),
+        h('button', { type: 'button', class: 'fcard-toggle', 'aria-expanded': String(isOpen), on: { click: toggle } }, idea.title || 'Untitled')),
       where && h('p', { class: 'fcard-where' }, icon('pin', 13), where),
       ratings(ctx, idea),
       !isOpen && idea.summary?.trim() && h('p', { class: 'fcard-desc' }, idea.summary.trim()),

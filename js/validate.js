@@ -92,7 +92,6 @@ export const validateTrip = (raw) => {
     need(x?.area === undefined || x?.area === null || typeof x.area === 'string', `ideas[${i}].area must be text or null`);
     need(x?.photo === undefined || x?.photo === null || x.photo === '' || (typeof x.photo === 'string' && (x.photo.startsWith('https://') || PHOTO_PATH.test(x.photo))), `ideas[${i}].photo must be an https:// image link, a photos/<name>.jpg path, or null`);
     need(x?.bookPlan === undefined || x?.bookPlan === null || typeof x.bookPlan === 'string', `ideas[${i}].bookPlan must be text or null`);
-    need(x?.mustGo === undefined || x?.mustGo === null || typeof x.mustGo === 'boolean', `ideas[${i}].mustGo must be true, false or null`);
     need(x?.bookOpens === undefined || x?.bookOpens === null || typeof x.bookOpens === 'string', `ideas[${i}].bookOpens must be text or null`);
     need(x?.summary === undefined || x?.summary === null || typeof x.summary === 'string', `ideas[${i}].summary must be text or null`);
     need(x?.details === undefined || (Array.isArray(x.details) && x.details.every((d) => isObj(d) && typeof d.label === 'string')), `ideas[${i}].details must be a list of {label, value}`);

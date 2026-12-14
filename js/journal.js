@@ -209,14 +209,14 @@ export const bookedFood = (list) => list
   .map((x) => x.idea);
 
 // The Food tab's ranking: every place not booked yet. Ranked ones first in your order (rank 1, 2, 3…),
-// then the unranked ones: must-gos first, then hearted ones, then to book by date, not sure, walk-in.
+// then the unranked ones: hearted ones first, then to book by date, not sure, walk-in.
 // Ranks are only an order: gaps and ties are fine.
 const rankOf = (idea) => (Number.isInteger(idea.rank) && idea.rank > 0 ? idea.rank : null);
 export const foodRanking = (list) => {
   const open = list.filter((i) => bookingOf(i) !== 'booked');
   const ranked = open.filter((i) => rankOf(i) !== null).sort((a, b) => rankOf(a) - rankOf(b));
   const rest = foodOrder(open.filter((i) => rankOf(i) === null));
-  const score = (i) => (i.mustGo === true ? 2 : 0) + (Array.isArray(i.hearts) && i.hearts.length ? 1 : 0);
+  const score = (i) => (Array.isArray(i.hearts) && i.hearts.length ? 1 : 0);
   const unranked = rest.map((idea, i) => ({ idea, i })).sort((a, b) => score(b.idea) - score(a.idea) || a.i - b.i).map((x) => x.idea);
   return [...ranked, ...unranked];
 };
