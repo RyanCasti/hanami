@@ -173,6 +173,21 @@ test('setFoodRank ranks food places 1, 2, 3 and clears the rank of the rest', ()
   assert.equal(applyOp(out.trip, { type: 'setFoodRank', ids: ['f3'] }, 'p1').changed, false);
 });
 
+test('setFoodRank with a city renumbers only that city, so each city keeps its own ranking', () => {
+  let t = { ...fixture(), cities: [{ id: 'tokyo', name: 'Tokyo' }, { id: 'kyoto', name: 'Kyoto' }] };
+  const add = (id, city) => { t = applyOp(t, { type: 'addIdea', idea: { id, title: id.toUpperCase(), kind: 'food', city } }, 'p1').trip; };
+  add('t1', 'tokyo'); add('t2', 'tokyo'); add('k1', 'kyoto'); add('k2', 'kyoto'); add('x1', 'osaka');
+  t = applyOp(t, { type: 'setFoodRank', ids: ['k2', 'k1'], city: 'kyoto' }, 'p1').trip;
+  const ranks = (trip) => Object.fromEntries(trip.ideas.filter((i) => i.kind === 'food').map((i) => [i.id, i.rank]));
+  assert.deepEqual(ranks(t), { t1: undefined, t2: undefined, k1: 2, k2: 1, x1: undefined });
+  const r = applyOp(t, { type: 'setFoodRank', ids: ['t2', 't1', 'k1'], moved: 't2', city: 'tokyo' }, 'p2');
+  assert.deepEqual(ranks(r.trip), { t1: 2, t2: 1, k1: 2, k2: 1, x1: undefined });
+  assert.equal(r.message, 'Ben: moved "T2" to #1 in the Tokyo food ranking');
+  const other = applyOp(r.trip, { type: 'setFoodRank', ids: ['x1'], moved: 'x1', city: null }, 'p1');
+  assert.deepEqual(ranks(other.trip), { t1: 2, t2: 1, k1: 2, k2: 1, x1: 1 });
+  assert.equal(other.message, 'Ana: moved "X1" to #1 in the other food ranking');
+});
+
 test('setPackageDays pencils packages onto trip days and ignores unknown dates', () => {
   const t = { ...fixture(), packages: [{ id: 'pa', name: 'East', day: null }, { id: 'pb', name: 'West', day: '2031-03-01' }] };
   const one = applyOp(t, { type: 'setPackageDays', days: { pa: '2031-03-02' } }, 'p1');

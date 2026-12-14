@@ -36,11 +36,17 @@ const handlers = {
     return `removed idea "${idea.title || 'link'}"`;
   },
   // The Food tab's ranking: ids get ranks 1, 2, 3… and every other food place loses its rank.
-  setFoodRank(t, { ids, moved }) {
+  // ids: the ranking in its new order. With city (a city id, or null for places in no known city) only that
+  // city's places are renumbered, 1 to n: each city has its own ranking. Without it, all food is one ranking.
+  setFoodRank(t, { ids, moved, city }) {
     if (!Array.isArray(ids)) return null;
-    const order = ids.filter((id, i) => ids.indexOf(id) === i && t.ideas.some((x) => x.id === id && x.kind === 'food'));
+    const known = new Set(t.cities.map((c) => c.id));
+    const cityKey = (x) => (known.has(x.city) ? x.city : null);
+    const scoped = city !== undefined;
+    const inScope = (x) => x.kind === 'food' && (!scoped || cityKey(x) === (city ?? null));
+    const order = ids.filter((id, i) => ids.indexOf(id) === i && t.ideas.some((x) => x.id === id && inScope(x)));
     let changed = false;
-    for (const idea of t.ideas.filter((x) => x.kind === 'food')) {
+    for (const idea of t.ideas.filter(inScope)) {
       const rank = order.indexOf(idea.id) + 1 || null;
       if ((idea.rank ?? null) === rank) continue;
       changed = true;
@@ -48,9 +54,10 @@ const handlers = {
       else delete idea.rank;
     }
     if (!changed) return null;
+    const where = scoped ? `the ${t.cities.find((c) => c.id === city)?.name || 'other'} food ranking` : 'the food ranking';
     const m = t.ideas.find((x) => x.id === moved);
-    if (!m) return 'reordered the food ranking';
-    return m.rank ? `moved "${m.title || 'a place'}" to #${m.rank} in the food ranking` : `took "${m.title || 'a place'}" out of the food ranking`;
+    if (!m) return `reordered ${where}`;
+    return m.rank ? `moved "${m.title || 'a place'}" to #${m.rank} in ${where}` : `took "${m.title || 'a place'}" out of ${where}`;
   },
   setHeart(t, { id, on }, by) {
     const idea = t.ideas.find((i) => i.id === id);

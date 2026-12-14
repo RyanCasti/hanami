@@ -28,6 +28,7 @@ const STATUS_FILTERS = [{ value: 'all', label: 'All' }, ...BOOKING_INFO.filter((
 
 let filter = 'all'; // city
 let status = 'all'; // booking status in the ranking
+let rankCity = null; // whose ranking shows: a city id, or 'other' (null: the first city with places)
 const open = new Set(); // cards showing their details
 let refocus = null; // after a keyboard move, the grip to focus again
 let refocusTimer = 0;
@@ -295,7 +296,7 @@ const rankBadge = (ctx, idea, n, opts) => {
           done = true;
           const to = Math.round(Number(input.value));
           if (save && to >= 1 && to !== n) {
-            ctx.commit({ type: 'setFoodRank', ids: moveToRank(opts.ids, idea.id, to), moved: idea.id });
+            ctx.commit({ type: 'setFoodRank', ids: moveToRank(opts.ids, idea.id, to), moved: idea.id, city: opts.city });
           } else input.replaceWith(badge);
         };
         input.addEventListener('keydown', (e) => {
@@ -361,7 +362,7 @@ const statusNote = (idea, today) => {
   return null;
 };
 
-const more = (ctx, idea, today, { sortable, ids }) => {
+const more = (ctx, idea, today, { sortable, ids, city }) => {
   const { trip } = ctx;
   const booked = idea.booking === 'booked';
   const dates = booked ? bookedDates(idea) : targetsOf(idea);
@@ -394,7 +395,7 @@ const more = (ctx, idea, today, { sortable, ids }) => {
       sortable && !ctx.readOnly && at > 0 && h('button', {
         type: 'button',
         class: 'book-add',
-        on: { click: () => ctx.commit({ type: 'setFoodRank', ids: reorder(ids, idea.id, 'top'), moved: idea.id }) },
+        on: { click: () => ctx.commit({ type: 'setFoodRank', ids: reorder(ids, idea.id, 'top'), moved: idea.id, city }) },
       }, icon('up', 16), 'Move to #1')));
 };
 
@@ -551,14 +552,41 @@ const bookedSection = (ctx, pool, today) => {
     h('ul', { class: 'fcard-list' }, list.map((i) => foodCard(ctx, i, today, { n: 0, sortable: false, ids: [], shown: [] }))));
 };
 
-const rankingSection = (ctx, pool, today) => {
+// Each city has its own ranking, numbered from 1, with a switch between them. Places in no known city
+// (a day trip to Osaka, say) share an 'Other' ranking.
+const OTHER = 'other';
+const rankGroups = (trip, pool) => {
+  const known = new Set(trip.cities.map((c) => c.id));
   const ranking = foodRanking(pool);
+  return [...trip.cities.map((c) => ({ key: c.id, name: c.name })), { key: OTHER, name: 'Other' }]
+    .map((g) => ({ ...g, list: ranking.filter((i) => (known.has(i.city) ? i.city : OTHER) === g.key) }))
+    .filter((g) => g.list.length);
+};
+
+const rankingSection = (ctx, pool, today) => {
+  const groups = rankGroups(ctx.trip, pool);
+  const group = groups.find((g) => g.key === rankCity) || groups[0] || { key: OTHER, name: 'Other', list: [] };
+  const ranking = group.list;
+  const city = group.key === OTHER ? null : group.key;
   const ids = ranking.map((i) => i.id);
   const inStatus = (i) => status === 'all' || (i.booking ?? '') === status;
   const shownList = ranking.filter(inStatus);
   const shown = shownList.map((i) => i.id);
-  const onDrop = (newShown, moved) => ctx.commit({ type: 'setFoodRank', ids: mergeOrder(ids, newShown), moved });
+  const onDrop = (newShown, moved) => ctx.commit({ type: 'setFoodRank', ids: mergeOrder(ids, newShown), moved, city });
   const count = (v) => ranking.filter((i) => v === 'all' || (i.booking ?? '') === v).length;
+  const cities = groups.length > 1 && h('div', { class: 'food-cities', role: 'group', 'aria-label': 'Which city' },
+    groups.map((g) => h('button', {
+      type: 'button',
+      class: 'food-city',
+      'aria-pressed': String(g.key === group.key),
+      on: {
+        click: () => {
+          if (g.key === group.key) return;
+          rankCity = g.key;
+          ctx.go('food');
+        },
+      },
+    }, g.name, h('span', { class: 'food-city-n' }, String(g.list.length)))));
   const chips = h('div', { class: 'chips food-filters', role: 'group', 'aria-label': 'Show' },
     STATUS_FILTERS.filter((f) => f.value === 'all' || count(f.value) > 0).map((f) => h('button', {
       type: 'button',
@@ -573,11 +601,12 @@ const rankingSection = (ctx, pool, today) => {
     }, `${f.label} ${count(f.value)}`)));
   return h('section', { class: 'food-section', 'aria-label': 'Our ranking' },
     h('div', { class: 'section-head' },
-      h('h3', { class: 'section-title small' }, 'Our ranking'),
+      h('h3', { class: 'section-title small' }, groups.length > 1 || group.key === OTHER ? 'Our ranking' : `Our ${group.name} ranking`),
       h('p', { class: 'section-sub' }, ctx.readOnly ? 'Favourites first' : 'Favourites first. Drag the dots, or tap a number and type where it should go')),
+    cities,
     ranking.length > 0 && chips,
     shownList.length
-      ? h('ol', { class: 'fcard-list' }, shownList.map((i) => foodCard(ctx, i, today, { n: ids.indexOf(i.id) + 1, sortable: true, ids, shown, onDrop })))
+      ? h('ol', { class: 'fcard-list' }, shownList.map((i) => foodCard(ctx, i, today, { n: ids.indexOf(i.id) + 1, sortable: true, ids, shown, onDrop, city })))
       : h('div', { class: 'empty' }, h('strong', {}, ranking.length ? 'Nothing here with that status' : 'Nothing left to rank'), 'Add a place, or pick another filter.'));
 };
 
