@@ -234,3 +234,10 @@ test('editIdea saves the food card fields: description, area, ratings, photo', (
   t = applyOp(t, { type: 'editIdea', id: 'f1', fields }, 'p1').trip;
   for (const [k, v] of Object.entries(fields)) assert.equal(t.ideas[1][k], v);
 });
+
+test('editIdea and addIdea save the food type (cuisine)', () => {
+  const t = applyOp(fixture(), { type: 'addIdea', idea: { id: 'f9', title: 'Counter', kind: 'food', cuisine: 'sushi' } }, 'p1').trip;
+  assert.equal(t.ideas.find((i) => i.id === 'f9').cuisine, 'sushi');
+  const e = applyOp(t, { type: 'editIdea', id: 'f9', fields: { cuisine: null } }, 'p1').trip;
+  assert.equal(e.ideas.find((i) => i.id === 'f9').cuisine, null);
+});

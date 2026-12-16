@@ -1,4 +1,4 @@
-import { GROUPS, STATUSES, SLOTS, TODO_GROUPS, KINDS, BOOKING, MEALS, DATE_RE } from './model.js';
+import { GROUPS, STATUSES, SLOTS, TODO_GROUPS, KINDS, BOOKING, MEALS, CUISINES, DATE_RE } from './model.js';
 import { addDays } from './dates.js';
 import { PHOTO_PATH } from './store.js';
 import { PKG_SLOTS, WEEKDAY_IDS } from './packages.js';
@@ -84,6 +84,7 @@ export const validateTrip = (raw) => {
     url(x?.url, `ideas[${i}].url`);
     url(x?.maps, `ideas[${i}].maps`);
     need(x?.booking === null || x?.booking === undefined || BOOKING.includes(x.booking), `ideas[${i}].booking must be one of ${BOOKING.join(', ')} or null`);
+    need(x?.cuisine === null || x?.cuisine === undefined || CUISINES.some((c) => c.id === x.cuisine), `ideas[${i}].cuisine must be one of ${CUISINES.map((c) => c.id).join(', ')} or null`);
     need(x?.meals === undefined || (Array.isArray(x.meals) && x.meals.every((m) => MEALS.includes(m))), `ideas[${i}].meals must be a list from ${MEALS.join(', ')}`);
     need(x?.hours === undefined || x?.hours === null || typeof x.hours === 'string', `ideas[${i}].hours must be text or null`);
     need(x?.bookOn === null || x?.bookOn === undefined || DATE_RE.test(x.bookOn), `ideas[${i}].bookOn must be YYYY-MM-DD or null`);

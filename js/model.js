@@ -9,6 +9,26 @@ export const BOOKING = ['walk-in', 'to-book', 'booked'];
 export const MEALS = ['breakfast', 'lunch', 'dinner'];
 // Each meal also sits in the day slot it falls in, so older code that reads `slot` still makes sense of it.
 export const MEAL_SLOT = { breakfast: 'morning', lunch: 'afternoon', dinner: 'evening' };
+// Food only: what kind of food a place is (an idea's `cuisine`), in the order the Food tab's filter shows them.
+export const CUISINES = [
+  { id: 'sushi', label: 'Sushi', emoji: '🍣' },
+  { id: 'ramen', label: 'Ramen', emoji: '🍜' },
+  { id: 'soba', label: 'Soba & udon', emoji: '🥢' },
+  { id: 'tempura', label: 'Tempura', emoji: '🍤' },
+  { id: 'tonkatsu', label: 'Tonkatsu', emoji: '🐷' },
+  { id: 'yakitori', label: 'Yakitori', emoji: '🍢' },
+  { id: 'yakiniku', label: 'Yakiniku', emoji: '🥩' },
+  { id: 'curry', label: 'Curry', emoji: '🍛' },
+  { id: 'okonomiyaki', label: 'Okonomiyaki', emoji: '🥞' },
+  { id: 'bowls', label: 'Rice bowls', emoji: '🍚' },
+  { id: 'burgers', label: 'Burgers', emoji: '🍔' },
+  { id: 'washoku', label: 'Washoku', emoji: '🍱' },
+  { id: 'breakfast', label: 'Breakfast', emoji: '🍳' },
+  { id: 'matcha', label: 'Matcha', emoji: '🍵' },
+  { id: 'sweets', label: 'Sweets', emoji: '🍰' },
+  { id: 'other', label: 'Other', emoji: '🍽️' },
+];
+export const cuisineOf = (idea) => CUISINES.find((c) => c.id === idea?.cuisine) || null;
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const COLLECTIONS = ['people', 'cities', 'days', 'ideas', 'todos', 'shopping', 'flights', 'stays', 'notes'];

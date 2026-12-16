@@ -4,7 +4,7 @@ import { h, add, clear } from '../dom.js';
 import { icon } from '../icons.js';
 import { openSheet, field, choiceChips, toggleChips, confirmSheet } from '../sheet.js';
 import { todayIso, formatDay } from '../dates.js';
-import { cityOf, MEALS } from '../model.js';
+import { cityOf, MEALS, CUISINES, cuisineOf } from '../model.js';
 import { safeUrl, hostLabel, newId } from '../safe.js';
 import { linkChip } from './days.js';
 import { pinSheet, heartButton, plannedFor, cityRail, packageChips, packageField } from './ideas.js';
@@ -27,8 +27,13 @@ const BOOKING_INFO = [
 ];
 const STATUS_FILTERS = [{ value: 'all', label: 'All' }, ...BOOKING_INFO.filter((b) => b.value !== 'booked')];
 
+// The emoji is decoration: screen readers read the label.
+const cuisineEmoji = (c) => h('span', { class: 'cuisine-emoji', 'aria-hidden': 'true' }, c.emoji);
+const inCuisine = (i) => cuisine === 'all' || (cuisine === 'none' ? !cuisineOf(i) : i.cuisine === cuisine);
+
 let filter = 'all'; // city
 let status = 'all'; // booking status in the ranking
+let cuisine = 'all'; // food type: a CUISINES id, 'none' (no type yet) or 'all'
 let sortBy = 'ours'; // the ranking's order: ours, or highest Tabelog / Google first
 let rankCity = null; // whose ranking shows: a city id, or 'other' (null: the first city with places)
 const open = new Set(); // cards showing their details
@@ -56,6 +61,12 @@ export const foodSheet = (ctx, idea = null) => {
       const title = input(idea?.title, { maxLength: 120, placeholder: 'Fuunji', autofocus: !idea });
       const area = input(idea?.area, { maxLength: 60, placeholder: 'Shinjuku' });
       const city = choiceChips({ label: 'City', value: idea?.city ?? null, allowNone: true, options: trip.cities.map((c) => ({ value: c.id, label: c.name })) });
+      const type = choiceChips({
+        label: 'Type',
+        value: cuisineOf(idea)?.id ?? null,
+        allowNone: true,
+        options: CUISINES.map((c) => ({ value: c.id, label: [cuisineEmoji(c), c.label] })),
+      });
       const summary = h('textarea', { class: 'input short', maxLength: 300, placeholder: 'Dipping ramen (tsukemen) by the south exit. Get the special.' });
       summary.value = idea?.summary || '';
 
@@ -189,6 +200,7 @@ export const foodSheet = (ctx, idea = null) => {
           title: title.value.trim() || hostLabel(url),
           area: area.value.trim(),
           city: city.value,
+          cuisine: type.value,
           summary: summary.value.trim(),
           photo,
           google: g.value,
@@ -212,6 +224,7 @@ export const foodSheet = (ctx, idea = null) => {
         else {
           filter = 'all';
           status = 'all';
+          cuisine = 'all';
           await ctx.commit({ type: 'addIdea', idea: { id: foodId, kind: 'food', ...fields } });
         }
         if (picked) {
@@ -230,6 +243,7 @@ export const foodSheet = (ctx, idea = null) => {
         h('div', { class: 'field-pair' },
           field('Area', area, 'Neighbourhood: Ginza, Shinjuku, Gion'),
           h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'City'), city)),
+        h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Type'), h('div', { class: 'cuisine-pick' }, type)),
         field('Description', summary, 'A line or two: what it is, what to order'),
         photoField,
         h('div', { class: 'field-pair ratings-pair' },
@@ -313,7 +327,8 @@ const rankBadge = (ctx, idea, n, opts) => {
 };
 
 const photoTile = (ctx, idea, n, opts) => {
-  const tile = h('div', { class: 'food-photo' }, icon('bowl', 24), rankBadge(ctx, idea, n, opts));
+  const c = cuisineOf(idea);
+  const tile = h('div', { class: 'food-photo' }, c ? h('span', { class: 'food-photo-emoji', 'aria-hidden': 'true' }, c.emoji) : icon('bowl', 24), rankBadge(ctx, idea, n, opts));
   if (idea.photo) {
     ctx.photoSrc(idea.photo).then((src) => {
       if (!src) return;
@@ -415,6 +430,7 @@ const foodCard = (ctx, idea, today, opts) => {
   const { trip } = ctx;
   const isOpen = open.has(idea.id);
   const where = [idea.area?.trim(), cityOf(trip, idea.city)?.name].filter(Boolean).join(', ');
+  const type = cuisineOf(idea);
   const grip = opts.sortable && !ctx.readOnly && h('button', {
     type: 'button',
     class: 'fcard-grip',
@@ -456,7 +472,9 @@ const foodCard = (ctx, idea, today, opts) => {
     h('div', { class: 'fcard-main' },
       h('h3', { class: 'fcard-title' },
         h('button', { type: 'button', class: 'fcard-toggle', 'aria-expanded': String(isOpen), on: { click: toggle } }, idea.title || 'Untitled')),
-      where && h('p', { class: 'fcard-where' }, icon('pin', 13), where),
+      (where || type) && h('p', { class: 'fcard-where' },
+        type && h('span', { class: 'fcard-type' }, cuisineEmoji(type), type.label),
+        where && h('span', { class: 'fcard-place' }, icon('pin', 13), where)),
       ratings(ctx, idea),
       !isOpen && idea.summary?.trim() && h('p', { class: 'fcard-desc' }, idea.summary.trim()),
       h('div', { class: 'fcard-status' }, statusControl(ctx, idea), statusNote(idea, today)))),
@@ -542,7 +560,7 @@ function startDrag(e, card, onDrop) {
 /* ---------- sections ---------- */
 
 const soonSection = (ctx, pool, today) => {
-  const list = bookSoon(pool, today);
+  const list = bookSoon(pool, today).filter(inCuisine);
   if (!list.length) return null;
   return h('section', { class: 'food-soon', 'aria-label': 'Book soon' },
     h('h3', { class: 'food-soon-title' }, icon('clock', 16), 'Book soon'),
@@ -553,7 +571,7 @@ const soonSection = (ctx, pool, today) => {
 };
 
 const bookedSection = (ctx, pool, today) => {
-  const list = bookedFood(pool);
+  const list = bookedFood(pool).filter(inCuisine);
   if (!list.length) return null;
   return h('section', { class: 'food-section', 'aria-label': 'Booked' },
     h('div', { class: 'section-head' },
@@ -579,13 +597,13 @@ const rankingSection = (ctx, pool, today) => {
   const ranking = group.list;
   const city = group.key === OTHER ? null : group.key;
   const ids = ranking.map((i) => i.id);
-  const inStatus = (i) => status === 'all' || (i.booking ?? '') === status;
+  const inStatus = (i) => inCuisine(i) && (status === 'all' || (i.booking ?? '') === status);
   const ours = sortBy === 'ours';
   const shownList = sortByRating(ranking.filter(inStatus), sortBy);
   const shown = shownList.map((i) => i.id);
   const byName = FOOD_SORTS.find((x) => x.value === sortBy)?.label;
   const onDrop = (newShown, moved) => ctx.commit({ type: 'setFoodRank', ids: mergeOrder(ids, newShown), moved, city });
-  const count = (v) => ranking.filter((i) => v === 'all' || (i.booking ?? '') === v).length;
+  const count = (v) => ranking.filter((i) => inCuisine(i) && (v === 'all' || (i.booking ?? '') === v)).length;
   const cities = groups.length > 1 && h('div', { class: 'food-cities', role: 'group', 'aria-label': 'Which city' },
     groups.map((g) => h('button', {
       type: 'button',
@@ -636,10 +654,36 @@ const rankingSection = (ctx, pool, today) => {
       h('p', { class: 'section-sub' }, sub)),
     cities,
     ranking.length > 1 && sorts,
-    ranking.length > 0 && chips,
+    ranking.some(inCuisine) && chips,
     shownList.length
       ? h('ol', { class: 'fcard-list' }, shownList.map((i) => foodCard(ctx, i, today, { n: ids.indexOf(i.id) + 1, sortable: ours, rankable: true, ids, shown, onDrop, city })))
-      : h('div', { class: 'empty' }, h('strong', {}, ranking.length ? 'Nothing here with that status' : 'Nothing left to rank'), 'Add a place, or pick another filter.'));
+      : h('div', { class: 'empty' }, h('strong', {}, !ranking.length ? 'Nothing left to rank'
+        : ranking.some(inCuisine) ? 'Nothing here with that status'
+          : `No ${cuisineLabel().toLowerCase()} left to rank in ${group.name}`), 'Add a place, or pick another filter.'));
+};
+
+const cuisineLabel = () => (cuisine === 'none' ? 'Places with no type' : CUISINES.find((c) => c.id === cuisine)?.label || 'Places');
+
+// One chip per food type that has places in this city, with how many. Tap again to show everything.
+const cuisineFilter = (ctx, pool) => {
+  const n = (id) => pool.filter((i) => (id === 'none' ? !cuisineOf(i) : i.cuisine === id)).length;
+  const types = CUISINES.filter((c) => n(c.id) > 0);
+  if (!types.length) return null;
+  const chip = (value, label, count, emoji) => h('button', {
+    type: 'button',
+    class: 'chip cuisine-chip',
+    'aria-pressed': String(cuisine === value),
+    on: {
+      click: () => {
+        cuisine = cuisine === value && value !== 'all' ? 'all' : value;
+        ctx.go('food');
+      },
+    },
+  }, emoji, label, h('span', { class: 'cuisine-n' }, String(count)));
+  return h('div', { class: 'cuisine-filters', role: 'group', 'aria-label': 'Food type' },
+    chip('all', 'All', pool.length, null),
+    types.map((c) => chip(c.id, c.label, n(c.id), cuisineEmoji(c))),
+    n('none') > 0 && chip('none', 'No type', n('none'), null));
 };
 
 export const render = ({ main: root, rail }, ctx) => {
@@ -651,6 +695,8 @@ export const render = ({ main: root, rail }, ctx) => {
     clear(rail);
     const today = todayIso();
     const pool = all.filter((i) => filter === 'all' || i.city === filter);
+    // A type with nothing in this city (after switching city, say) falls back to everything.
+    if (cuisine !== 'all' && !pool.some(inCuisine)) cuisine = 'all';
     add(rail, cityRail(trip, all, filter, (value) => {
       filter = value;
       draw();
@@ -665,6 +711,7 @@ export const render = ({ main: root, rail }, ctx) => {
       notesFor(trip, 'food').length > 0 && h('details', { class: 'food-tips' },
         h('summary', {}, icon('sparkle', 16), `Booking tips · ${notesFor(trip, 'food').length}`),
         h('div', { class: 'notes food-notes' }, notesFor(trip, 'food').map(noteCard))),
+      cuisineFilter(ctx, pool),
       soonSection(ctx, pool, today),
       pool.length
         ? [bookedSection(ctx, pool, today), rankingSection(ctx, pool, today)]

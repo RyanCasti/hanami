@@ -194,3 +194,13 @@ test('shopping items are checked', () => {
   const bad = validateTrip({ ...base, shopping: [{ ...ok, text: '', ideaId: 'nope', done: 'no' }] });
   assert.equal(bad.length, 3, bad.join('\n'));
 });
+
+test('a food place can carry a known cuisine, or none', () => {
+  const t = good();
+  t.ideas[0].cuisine = 'ramen';
+  assert.deepEqual(validateTrip(t), []);
+  t.ideas[0].cuisine = null;
+  assert.deepEqual(validateTrip(t), []);
+  t.ideas[0].cuisine = 'noodles';
+  assert.match(validateTrip(t).join('\n'), /ideas\[0\]\.cuisine must be one of sushi, ramen/);
+});
