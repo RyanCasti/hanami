@@ -156,6 +156,8 @@ export const stayTimeline = (trip) => {
 /* ---------- food ---------- */
 
 export const isFood = (idea) => idea.kind === 'food';
+// A food place someone hid ("not doing that one any more"): out of the lists, in the Food tab's Hidden fold.
+export const isHidden = (idea) => idea.hidden === true;
 const bookingOf = (idea) => (BOOKING.includes(idea.booking) ? idea.booking : null);
 
 // The place's own Maps link, else a Maps link pasted as its main link, else a Maps search for its name and city.
@@ -330,7 +332,7 @@ export const dayMeals = (trip, day) => MEALS.map((meal) => ({
 // this city's food, then food in other cities. Places already on this day are left out.
 export const mealChoices = (trip, day, meal) => {
   const onDay = new Set(day.plan.map((p) => p.ideaId).filter(Boolean));
-  const food = trip.ideas.filter((i) => isFood(i) && !onDay.has(i.id));
+  const food = trip.ideas.filter((i) => isFood(i) && !isHidden(i) && !onDay.has(i.id));
   const here = food.filter((i) => i.city === day.city);
   return {
     suggested: here.filter((i) => mealsOf(i).includes(meal)),

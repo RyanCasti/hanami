@@ -229,6 +229,7 @@ test('mealChoices: this city for that meal first, then the rest of the city, the
     { id: 'd', kind: 'food', city: 'old', meals: ['lunch'] },
     { id: 'e', kind: 'see', city: 'harbor' },
     { id: 'f', kind: 'food', city: 'harbor', meals: ['lunch', 'dinner'] },
+    { id: 'g', kind: 'food', city: 'harbor', meals: ['lunch'], hidden: true },
   ] };
   const day = { city: 'harbor', plan: [{ id: 'p', ideaId: 'f' }] };
   const ids = (l) => l.map((i) => i.id);

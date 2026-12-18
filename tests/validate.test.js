@@ -114,11 +114,12 @@ test('hours: free text or null', () => {
 
 test('the food ranking: rank a whole number from 1, bookPlan text', () => {
   const t = good();
-  Object.assign(t.ideas[0], { rank: 1, bookPlan: 'Opens 1 Dec at 4pm' });
+  Object.assign(t.ideas[0], { rank: 1, bookPlan: 'Opens 1 Dec at 4pm', hidden: true });
   assert.deepEqual(validateTrip(t), []);
-  Object.assign(t.ideas[0], { rank: 0, bookPlan: 3 });
+  Object.assign(t.ideas[0], { rank: 0, bookPlan: 3, hidden: 'yes' });
   const out = validateTrip(t).join('\n');
   assert.match(out, /ideas\[0\]\.rank/);
+  assert.match(out, /ideas\[0\]\.hidden/);
   assert.match(out, /ideas\[0\]\.bookPlan/);
 });
 

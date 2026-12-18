@@ -10,7 +10,7 @@ import { linkChip } from './days.js';
 import { pinSheet, heartButton, plannedFor, cityRail, packageChips, packageField } from './ideas.js';
 import { packageOf } from '../packages.js';
 import {
-  isFood, bookWhen, foodSummary, targetsOf, bookedDates, mealsOf, mealsText, MEAL_LABELS, notesFor,
+  isFood, isHidden, bookWhen, foodSummary, targetsOf, bookedDates, mealsOf, mealsText, MEAL_LABELS, notesFor,
   bookedFood, foodRanking, mergeOrder, reorder, moveToRank, bookSoon, ratingOf, ratingText,
   FOOD_SORTS, sortByRating,
 } from '../journal.js';
@@ -417,6 +417,17 @@ const more = (ctx, idea, today, { rankable, ids, city }) => {
           },
         },
       }, icon('trash', 20)),
+      !ctx.readOnly && h('button', {
+        type: 'button',
+        class: 'book-add',
+        'aria-label': `${isHidden(idea) ? 'Unhide' : 'Hide'} ${idea.title || 'this place'}`,
+        on: {
+          click: () => {
+            open.delete(idea.id);
+            ctx.commit({ type: 'setFoodHidden', id: idea.id, hidden: !isHidden(idea) });
+          },
+        },
+      }, icon(isHidden(idea) ? 'eye' : 'eyeOff', 16), isHidden(idea) ? 'Unhide' : 'Hide'),
       rankable && !ctx.readOnly && at > 0 && h('button', {
         type: 'button',
         class: 'book-add',
@@ -580,6 +591,15 @@ const bookedSection = (ctx, pool, today) => {
     h('ul', { class: 'fcard-list' }, list.map((i) => foodCard(ctx, i, today, { n: 0, sortable: false, rankable: false, ids: [], shown: [] }))));
 };
 
+// Places you've gone off, folded away at the bottom. Open one to bring it back.
+const hiddenSection = (ctx, hidden, today) => {
+  if (!hidden.length) return null;
+  return h('details', { class: 'food-tips food-hidden' },
+    h('summary', {}, icon('eyeOff', 16), `Hidden · ${hidden.length}`),
+    h('p', { class: 'section-sub' }, ctx.readOnly ? 'Places you hid from the list' : 'Places you hid from the list. Tap one, then Unhide to bring it back'),
+    h('ul', { class: 'fcard-list' }, hidden.map((i) => foodCard(ctx, i, today, { n: 0, sortable: false, rankable: false, ids: [], shown: [] }))));
+};
+
 // Each city has its own ranking, numbered from 1, with a switch between them. Places in no known city
 // (a day trip to Osaka, say) share an 'Other' ranking.
 const OTHER = 'other';
@@ -688,13 +708,15 @@ const cuisineFilter = (ctx, pool) => {
 
 export const render = ({ main: root, rail }, ctx) => {
   const { trip } = ctx;
-  const all = trip.ideas.filter(isFood);
+  const food = trip.ideas.filter(isFood);
+  const all = food.filter((i) => !isHidden(i));
   if (filter !== 'all' && !trip.cities.some((c) => c.id === filter)) filter = 'all';
   const draw = () => {
     clear(root);
     clear(rail);
     const today = todayIso();
     const pool = all.filter((i) => filter === 'all' || i.city === filter);
+    const hidden = food.filter((i) => isHidden(i) && (filter === 'all' || i.city === filter));
     // A type with nothing in this city (after switching city, say) falls back to everything.
     if (cuisine !== 'all' && !pool.some(inCuisine)) cuisine = 'all';
     add(rail, cityRail(trip, all, filter, (value) => {
@@ -706,7 +728,7 @@ export const render = ({ main: root, rail }, ctx) => {
       h('div', { class: 'section-head food-head' },
         h('div', {},
           h('h2', { class: 'section-title' }, 'Food'),
-          h('p', { class: 'section-sub' }, foodSummary(pool))),
+          h('p', { class: 'section-sub' }, [foodSummary(pool), hidden.length && `${hidden.length} hidden`].filter(Boolean).join(' · '))),
         !ctx.readOnly && h('button', { type: 'button', class: 'btn primary food-add', on: { click: () => foodSheet(ctx) } }, icon('plus', 18), 'Add')),
       notesFor(trip, 'food').length > 0 && h('details', { class: 'food-tips' },
         h('summary', {}, icon('sparkle', 16), `Booking tips · ${notesFor(trip, 'food').length}`),
@@ -718,6 +740,7 @@ export const render = ({ main: root, rail }, ctx) => {
         : h('div', { class: 'empty' },
           h('strong', {}, filter === 'all' ? 'No places to eat yet' : `Nothing to eat in ${cityOf(trip, filter)?.name || ''} yet`),
           'Add a ramen shop, a sushi counter or a cafe, with a photo, its ratings and whether it needs booking.'),
+      hiddenSection(ctx, hidden, today),
     );
     // The tab draws twice after a move (at once, then once saved): keep the grip focused both times.
     if (refocus) root.querySelector(`[data-grip="${CSS.escape(refocus)}"]`)?.focus({ preventScroll: true });

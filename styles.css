@@ -994,6 +994,9 @@ span.pkg-day { cursor: default; }
 .food-tips > summary::-webkit-details-marker { display: none; }
 .food-tips[open] > summary { margin-bottom: 10px; color: var(--ink); }
 .food-tips .food-notes { margin-bottom: 0; }
+.food-hidden { margin-top: -10px; }
+.food-hidden > .section-sub { margin: 0 0 10px; text-align: left; }
+.food-hidden .fcard:not(.open) { opacity: 0.72; }
 .food-filters { margin: 0 0 12px; }
 .cuisine-emoji { font-size: 1.1em; line-height: 1; }
 /* Food type: one row of chips. On a phone it scrolls sideways instead of wrapping into a wall. */

@@ -59,6 +59,19 @@ const handlers = {
     if (!m) return `reordered ${where}`;
     return m.rank ? `moved "${m.title || 'a place'}" to #${m.rank} in ${where}` : `took "${m.title || 'a place'}" out of ${where}`;
   },
+  // Hide a food place you've gone off: it leaves the ranking (losing its rank) and sits in the Food tab's
+  // Hidden fold until it's brought back, at the end of its city's ranking.
+  setFoodHidden(t, { id, hidden }) {
+    const idea = t.ideas.find((i) => i.id === id);
+    if (!idea || Boolean(idea.hidden) === Boolean(hidden)) return null;
+    if (hidden) {
+      idea.hidden = true;
+      delete idea.rank;
+      return `hid "${idea.title || 'a place'}" from the food list`;
+    }
+    delete idea.hidden;
+    return `brought back "${idea.title || 'a place'}" to the food list`;
+  },
   setHeart(t, { id, on }, by) {
     const idea = t.ideas.find((i) => i.id === id);
     if (!idea || idea.hearts.includes(by) === Boolean(on)) return null;

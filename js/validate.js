@@ -88,6 +88,7 @@ export const validateTrip = (raw) => {
     need(x?.meals === undefined || (Array.isArray(x.meals) && x.meals.every((m) => MEALS.includes(m))), `ideas[${i}].meals must be a list from ${MEALS.join(', ')}`);
     need(x?.hours === undefined || x?.hours === null || typeof x.hours === 'string', `ideas[${i}].hours must be text or null`);
     need(x?.bookOn === null || x?.bookOn === undefined || DATE_RE.test(x.bookOn), `ideas[${i}].bookOn must be YYYY-MM-DD or null`);
+    need(x?.hidden === undefined || typeof x.hidden === 'boolean', `ideas[${i}].hidden must be true or false`);
     need(x?.rank === null || x?.rank === undefined || (Number.isInteger(x.rank) && x.rank > 0), `ideas[${i}].rank must be a whole number from 1, or null`);
     for (const k of ['google', 'tabelog']) need(x?.[k] === null || x?.[k] === undefined || (typeof x[k] === 'number' && x[k] > 0 && x[k] <= 5), `ideas[${i}].${k} must be a rating from 0 to 5 (like 4.4), or null`);
     need(x?.area === undefined || x?.area === null || typeof x.area === 'string', `ideas[${i}].area must be text or null`);

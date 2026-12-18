@@ -188,6 +188,21 @@ test('setFoodRank with a city renumbers only that city, so each city keeps its o
   assert.equal(other.message, 'Ana: moved "X1" to #1 in the other food ranking');
 });
 
+test('setFoodHidden hides a food place, dropping its rank, and brings it back', () => {
+  let t = fixture();
+  t = applyOp(t, { type: 'addIdea', idea: { id: 'f1', title: 'Fuunji', kind: 'food' } }, 'p1').trip;
+  t = applyOp(t, { type: 'setFoodRank', ids: ['f1'] }, 'p1').trip;
+  const hid = applyOp(t, { type: 'setFoodHidden', id: 'f1', hidden: true }, 'p1');
+  const f = (trip) => trip.ideas.find((i) => i.id === 'f1');
+  assert.equal(f(hid.trip).hidden, true);
+  assert.equal('rank' in f(hid.trip), false);
+  assert.equal(hid.message, 'Ana: hid "Fuunji" from the food list');
+  assert.equal(applyOp(hid.trip, { type: 'setFoodHidden', id: 'f1', hidden: true }, 'p1').changed, false);
+  const back = applyOp(hid.trip, { type: 'setFoodHidden', id: 'f1', hidden: false }, 'p2');
+  assert.equal('hidden' in f(back.trip), false);
+  assert.equal(back.message, 'Ben: brought back "Fuunji" to the food list');
+});
+
 test('setPackageDays pencils packages onto trip days and ignores unknown dates', () => {
   const t = { ...fixture(), packages: [{ id: 'pa', name: 'East', day: null }, { id: 'pb', name: 'West', day: '2031-03-01' }] };
   const one = applyOp(t, { type: 'setPackageDays', days: { pa: '2031-03-02' } }, 'p1');
