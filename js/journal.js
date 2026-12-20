@@ -172,6 +172,21 @@ export const foodMapUrl = (trip, idea) => {
   return { href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`, search: true };
 };
 
+// The Maps link for a stop on a day: the plan's own, its place's, a Maps link either was saved with, else a
+// search for the place (a meal with no place searches its text). A plan with no place and no link gets none.
+export const planMapUrl = (trip, plan, idea) => {
+  for (const u of [plan?.maps, idea?.maps]) {
+    const href = safeUrl(u);
+    if (href) return { href, search: false };
+  }
+  for (const u of [plan?.url, idea?.url]) {
+    const href = safeUrl(u);
+    if (href && linkKind(href) === 'maps') return { href, search: false };
+  }
+  if (idea) return foodMapUrl(trip, { title: String(idea.title ?? '').split(' — ')[0], city: idea.city });
+  return plan?.meal ? foodMapUrl(trip, { title: plan.text, city: plan.city ?? null }) : null;
+};
+
 // What the "When to book" column says. tone: overdue, soon, set, todo, done or none.
 export const bookWhen = (idea, today) => {
   const booking = bookingOf(idea);

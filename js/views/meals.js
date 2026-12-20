@@ -4,10 +4,10 @@ import { icon } from '../icons.js';
 import { openSheet, field, confirmSheet } from '../sheet.js';
 import { formatDay, todayIso } from '../dates.js';
 import { MEAL_SLOT } from '../model.js';
-import { safeUrl, newId } from '../safe.js';
+import { safeUrl, linkKind, newId } from '../safe.js';
 import { linkChip } from './days.js';
 import { detailsList } from './stays.js';
-import { mealChoices, foodMapUrl, bookWhen, cityName } from '../journal.js';
+import { mealChoices, foodMapUrl, planMapUrl, bookWhen, cityName } from '../journal.js';
 
 const listOf = (x) => (Array.isArray(x) ? x : []);
 
@@ -81,13 +81,29 @@ export const mealSheet = (ctx, day, meal, label) => {
 // Cards opened on this page load stay open when the day redraws after a save.
 const openCards = new Set();
 
-// Collapsed: name, the one-line summary, time and booking pill. Tap to show hours, links and booking details.
-export const foodCard = (ctx, day, { plan, idea }, today) => {
+// The Maps chip on a day's card.
+const mapChip = (map, name) => map && h('a', {
+  class: 'food-map',
+  href: map.href,
+  target: '_blank',
+  rel: 'noopener noreferrer',
+  'aria-label': `${map.search ? 'Search Google Maps for' : 'Open in Google Maps:'} ${name}`,
+}, icon('pin', 16), 'Maps');
+
+// The tile on a plan that isn't food, by the kind of idea it comes from.
+const KIND_ICON = { shop: 'bag', see: 'torii', night: 'moon', stay: 'stays', other: 'sparkle' };
+
+// Every stop on a day, food or not, as one card. Collapsed: name, the one-line summary, time and pills.
+// Tap to show hours, the Maps and website links, and the details (the place's, then this day's).
+// A food stop shows its place's name; any other plan keeps its own text, which says what you're doing there.
+export const stopCard = (ctx, day, { plan, idea }, today) => {
   const { trip } = ctx;
-  const place = idea || { title: plan.text, url: plan.url, city: day.city };
-  const name = place.title || plan.text || 'Food';
+  const food = Boolean(plan.meal);
+  const name = (food ? idea?.title : plan.text) || plan.text || idea?.title || (food ? 'Food' : 'Plan');
   const hours = idea?.hours?.trim() && idea.booking !== 'booked' && h('p', { class: 'meal-hours' }, icon('clock', 14), idea.hours.trim());
-  const links = [mapLink(trip, place, true), idea && idea.url !== plan.url ? linkChip(idea.url) : linkChip(plan.url)].filter(Boolean);
+  const map = planMapUrl(trip, { ...plan, city: day.city }, idea);
+  const site = (food ? [idea?.url, plan.url] : [plan.url, idea?.url]).map(safeUrl).find((u) => u && linkKind(u) !== 'maps');
+  const links = [mapChip(map, name), linkChip(site)].filter(Boolean);
   // Details show whether or not it's booked: the idea's own, then any for this day's plan.
   const details = detailsList(ctx, [...listOf(idea?.details), ...listOf(plan.details)]);
   const hasMore = Boolean(hours || links.length || details);
@@ -100,7 +116,7 @@ export const foodCard = (ctx, day, { plan, idea }, today) => {
   // A short reminder pill such as "Get ticket": the plan's own tag, else the place's.
   const tagText = [plan.tag, idea?.tag].find((t) => typeof t === 'string' && t.trim())?.trim();
   const tag = tagText && h('span', { class: 'badge tbc' }, tagText);
-  const badge = idea && whenBadge(idea, today);
+  const badge = idea && (food || idea.booking) && whenBadge(idea, today);
   const head = [
     h('span', { class: 'meal-name' }, name),
     idea?.summary?.trim() && h('span', { class: 'meal-summary' }, idea.summary.trim()),
@@ -123,8 +139,8 @@ export const foodCard = (ctx, day, { plan, idea }, today) => {
       },
     }, ...head, h('span', { class: 'meal-chevron', 'aria-hidden': 'true' }, icon('down', 16)))
     : h('div', { class: 'meal-toggle static' }, ...head);
-  return h('div', { class: 'meal-card' },
-    h('span', { class: 'meal-tile', 'aria-hidden': 'true' }, icon('bowl', 18)),
+  return h('div', { class: food ? 'meal-card' : 'meal-card plan-card' },
+    h('span', { class: 'meal-tile', 'aria-hidden': 'true' }, icon(food ? 'bowl' : KIND_ICON[idea?.kind] || 'calendarPin', 18)),
     h('div', { class: 'meal-body' }, toggle, more),
     !ctx.readOnly && h('button', {
       type: 'button',
@@ -132,7 +148,9 @@ export const foodCard = (ctx, day, { plan, idea }, today) => {
       'aria-label': `Remove ${plan.text}`,
       on: {
         click: async () => {
-          const ok = await confirmSheet({ title: 'Take this off the day?', text: `"${plan.text}" comes off ${formatDay(day.date)}. It stays in the Food tab.`, confirmLabel: 'Remove' });
+          const ok = food
+            ? await confirmSheet({ title: 'Take this off the day?', text: `"${plan.text}" comes off ${formatDay(day.date)}. It stays in the Food tab.`, confirmLabel: 'Remove' })
+            : await confirmSheet({ title: 'Remove this plan?', text: `"${plan.text}" will come off ${formatDay(day.date)}.`, confirmLabel: 'Remove' });
           if (ok) await ctx.commit({ type: 'deletePlan', date: day.date, id: plan.id });
         },
       },

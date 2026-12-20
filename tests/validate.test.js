@@ -205,3 +205,17 @@ test('a food place can carry a known cuisine, or none', () => {
   t.ideas[0].cuisine = 'noodles';
   assert.match(validateTrip(t).join('\n'), /ideas\[0\]\.cuisine must be one of sushi, ramen/);
 });
+
+test('maps links on plans and on detail rows must be https', () => {
+  const t = good();
+  Object.assign(t.days[0].plan[0], { maps: 'https://maps.app.goo.gl/a', details: [{ label: 'Shop', value: 'Rope', maps: 'https://maps.app.goo.gl/b' }] });
+  t.ideas[0].details = [{ label: 'Shop', value: 'Rope', maps: 'https://maps.app.goo.gl/c' }];
+  assert.deepEqual(validateTrip(t), []);
+  t.days[0].plan[0].maps = 'http://x';
+  t.days[0].plan[0].details[0].maps = 'maps.google.com';
+  t.ideas[0].details[0].maps = 'javascript:1';
+  const out = validateTrip(t).join('\n');
+  assert.match(out, /plan\[0\]\.maps/);
+  assert.match(out, /plan\[0\]\.details\[0\]\.maps/);
+  assert.match(out, /ideas\[0\]\.details\[0\]\.maps/);
+});

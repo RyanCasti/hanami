@@ -4,7 +4,7 @@ import { normalize } from '../js/model.js';
 import { TODO_GROUPS } from '../js/model.js';
 import {
   titleWords, datesLine, dayGroups, daySubtitle, ideaFilters,
-  foodMapUrl, bookWhen, foodOrder, foodSummary, reorder, targetsOf, bookedDates, bookedFood, foodRanking, mergeOrder, moveToRank, bookSoon, ratingOf, ratingText, sortByRating, districtOf, districtGroups, dayMeals, mealChoices, mealsText,
+  foodMapUrl, planMapUrl, bookWhen, foodOrder, foodSummary, reorder, targetsOf, bookedDates, bookedFood, foodRanking, mergeOrder, moveToRank, bookSoon, ratingOf, ratingText, sortByRating, districtOf, districtGroups, dayMeals, mealChoices, mealsText,
   TODO_LABELS, todoSummary, stayGroupLabel, stayIndex, stayMapUrl, notesFor, stayTimeline,
 } from '../js/journal.js';
 
@@ -408,4 +408,18 @@ test('districtGroups: one per neighbourhood ignoring case, biggest first, A to Z
     { key: '', label: 'No area', n: 1 },
   ]);
   assert.deepEqual(districtGroups([]), []);
+});
+
+test('planMapUrl: the plan Maps link, then the place one, then a saved Maps link, else a search for the place', () => {
+  const t = { cities: [{ id: 'harbor', name: 'Harbor' }] };
+  const shop = { id: 'i1', title: 'Rope Shop — knots and nets', city: 'harbor', maps: null, url: 'https://ex.com' };
+  assert.deepEqual(planMapUrl(t, { text: 'Shopping', maps: 'https://maps.app.goo.gl/p' }, { ...shop, maps: 'https://maps.app.goo.gl/i' }), { href: 'https://maps.app.goo.gl/p', search: false });
+  assert.deepEqual(planMapUrl(t, { text: 'Shopping' }, { ...shop, maps: 'https://maps.app.goo.gl/i' }), { href: 'https://maps.app.goo.gl/i', search: false });
+  assert.deepEqual(planMapUrl(t, { text: 'Shopping', url: 'https://maps.app.goo.gl/u' }, shop), { href: 'https://maps.app.goo.gl/u', search: false });
+  // The place's name before the dash, so the search finds the shop rather than its description.
+  assert.deepEqual(planMapUrl(t, { text: 'Shopping' }, shop),
+    { href: 'https://www.google.com/maps/search/?api=1&query=Rope%20Shop%2C%20Harbor%2C%20Japan', search: true });
+  // A plan with no place: a meal searches its text; anything else (a taxi, sending bags) gets no Maps link.
+  assert.equal(planMapUrl(t, { text: 'Taxi to the pier', url: 'https://ex.com' }, null), null);
+  assert.equal(planMapUrl(t, { text: 'Noodle Bar', meal: 'lunch', city: 'harbor' }, null).search, true);
 });

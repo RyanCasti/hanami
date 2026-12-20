@@ -40,9 +40,11 @@ export const validateTrip = (raw) => {
       enumOf(p?.slot, SLOTS, `${w}.plan[${j}].slot`);
       person(p?.by, `${w}.plan[${j}].by`);
       url(p?.url, `${w}.plan[${j}].url`);
+      url(p?.maps, `${w}.plan[${j}].maps`);
       need(p?.meal === null || p?.meal === undefined || MEALS.includes(p.meal), `${w}.plan[${j}].meal must be one of ${MEALS.join(', ')} or null`);
       need(p?.details === undefined || (Array.isArray(p.details) && p.details.every((d) => isObj(d) && typeof d.label === 'string')), `${w}.plan[${j}].details must be a list of {label, value}`);
       arr(p?.details).forEach((d, k) => need(d?.type !== 'link' || String(d.value ?? '').startsWith('https://'), `${w}.plan[${j}].details[${k}] is a link, so its value must start with https://`));
+      arr(p?.details).forEach((d, k) => url(d?.maps, `${w}.plan[${j}].details[${k}].maps`));
     });
   });
   if (DATE_RE.test(trip.start ?? '')) {
@@ -99,6 +101,7 @@ export const validateTrip = (raw) => {
     need(x?.summary === undefined || x?.summary === null || typeof x.summary === 'string', `ideas[${i}].summary must be text or null`);
     need(x?.details === undefined || (Array.isArray(x.details) && x.details.every((d) => isObj(d) && typeof d.label === 'string')), `ideas[${i}].details must be a list of {label, value}`);
     arr(x?.details).forEach((d, j) => need(d?.type !== 'link' || String(d.value ?? '').startsWith('https://'), `ideas[${i}].details[${j}] is a link, so its value must start with https://`));
+    arr(x?.details).forEach((d, j) => url(d?.maps, `ideas[${i}].details[${j}].maps`));
     need(x?.targets === undefined || Array.isArray(x.targets), `ideas[${i}].targets must be a list`);
     arr(x?.targets).forEach((t, j) => {
       const w = `ideas[${i}].targets[${j}]`;

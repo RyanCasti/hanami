@@ -57,6 +57,12 @@ const detailValue = (ctx, d) => {
   return h('span', {}, value);
 };
 
+// A row about one place (a shop on a shopping day, say) can carry its own Maps link, shown beside the text.
+const detailMap = (d) => {
+  const href = safeUrl(d.maps);
+  return href && h('a', { class: 'food-map detail-map', href, target: '_blank', rel: 'noopener noreferrer', 'aria-label': `${d.label} on Google Maps` }, icon('pin', 15), 'Maps');
+};
+
 const mapChip = (ctx, stay) => {
   const href = stayMapUrl(ctx.trip, stay);
   if (!href || (stay.url && linkKind(stay.url) === 'maps')) return null;
@@ -87,7 +93,7 @@ export const detailsList = (ctx, details) => Array.isArray(details) && details.l
   ...details.filter((d) => d && d.label).map((d) =>
     h('div', { class: 'detail' },
       h('dt', {}, d.label),
-      h('dd', {}, detailValue(ctx, d), d.copy && copyButton(ctx, d.label, String(d.value))))));
+      h('dd', {}, detailValue(ctx, d), d.copy && copyButton(ctx, d.label, String(d.value)), detailMap(d)))));
 
 const statusSheet = (ctx, stay) => {
   openSheet({

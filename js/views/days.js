@@ -1,12 +1,11 @@
 import { h, add, reducedMotion } from '../dom.js';
 import { icon } from '../icons.js';
-import { openSheet, field, confirmSheet } from '../sheet.js';
+import { openSheet, field } from '../sheet.js';
 import { formatDay, formatFull, todayIso } from '../dates.js';
-import { stayFor, cityOf, personName, SLOTS, MEALS, MEAL_SLOT } from '../model.js';
+import { stayFor, cityOf, SLOTS, MEALS, MEAL_SLOT } from '../model.js';
 import { safeUrl, hostLabel, linkKind, newId, safeStorage } from '../safe.js';
 import { dayGroups, daySubtitle, isFood, MEAL_LABELS } from '../journal.js';
-import { foodCard, mealGap, mealSheet } from './meals.js';
-import { detailsList } from './stays.js';
+import { stopCard, mealGap, mealSheet } from './meals.js';
 import { assignmentOf, packagesOn, hoursText } from '../packages.js';
 
 export const SLOT_INFO = {
@@ -39,7 +38,8 @@ const pickDate = (trip, arg) => {
 export const linkChip = (url) => {
   const href = safeUrl(url);
   if (!href) return null;
-  return h('a', { class: 'link-chip', href, target: '_blank', rel: 'noopener noreferrer' }, icon(LINK_ICON[linkKind(href)], 15), h('span', { class: 'link-chip-text' }, hostLabel(href)));
+  const kind = linkKind(href);
+  return h('a', { class: 'link-chip', href, target: '_blank', rel: 'noopener noreferrer' }, icon(LINK_ICON[kind], 15), h('span', { class: 'link-chip-text' }, kind === 'maps' ? 'Maps' : hostLabel(href)));
 };
 
 // The meal that belongs in each slot: breakfast in the morning, lunch in the afternoon, dinner in the evening.
@@ -104,40 +104,6 @@ const addPlanSheet = (ctx, day, slot) => {
   });
 };
 
-const listOf = (x) => (Array.isArray(x) ? x : []);
-const ideaOf = (ctx, p) => (p.ideaId && ctx.trip.ideas.find((i) => i.id === p.ideaId)) || null;
-
-// The linked idea's details (tickets, tours), then the plan's own, folded away so the day stays short.
-const planDetails = (ctx, p) => {
-  const idea = ideaOf(ctx, p);
-  const list = detailsList(ctx, [...listOf(idea?.details), ...listOf(p.details)]);
-  const label = idea?.booking === 'booked' ? 'Booking details' : 'Details';
-  return list && h('details', { class: 'fold plan-details' }, h('summary', {}, label), list);
-};
-
-const planItem = (ctx, day, p) =>
-  h('div', { class: 'plan-item' },
-    h('span', { class: 'plan-time' }, p.time || ''),
-    h('div', { class: 'plan-body' },
-      h('p', { class: 'plan-text' }, p.text),
-      ideaOf(ctx, p)?.summary?.trim() && h('p', { class: 'plan-summary' }, ideaOf(ctx, p).summary.trim()),
-      h('div', { class: 'plan-meta' },
-        linkChip(p.url),
-        p.ideaId && h('span', {}, icon('leaf', 14), ' From ideas'),
-        h('span', {}, personName(ctx.trip, p.by))),
-      planDetails(ctx, p)),
-    !ctx.readOnly && h('button', {
-      type: 'button',
-      class: 'icon-btn small',
-      'aria-label': `Remove ${p.text}`,
-      on: {
-        click: async () => {
-          const ok = await confirmSheet({ title: 'Remove this plan?', text: `"${p.text}" will come off ${formatDay(day.date)}.`, confirmLabel: 'Remove' });
-          if (ok) await ctx.commit({ type: 'deletePlan', date: day.date, id: p.id });
-        },
-      },
-    }, icon('close')));
-
 const sleepLine = (ctx, day, isLast) => {
   if (!day.sleep) {
     return isLast
@@ -195,9 +161,7 @@ const dayCard = (ctx, day, n) => {
             h('h3', { class: 'slot-name' }, SLOT_INFO[slot].label),
             !ctx.readOnly && h('button', { type: 'button', class: 'slot-add', 'aria-label': `Add to ${SLOT_INFO[slot].label.toLowerCase()}`, on: { click: () => addPlanSheet(ctx, day, slot) } }, icon('plus'), 'Add')),
           meal && !hasMeal && mealGap(ctx, day, meal, MEAL_LABELS[meal]),
-          items.map((p) => (p.meal
-            ? foodCard(ctx, day, { plan: p, idea: ctx.trip.ideas.find((i) => i.id === p.ideaId) || null }, today)
-            : planItem(ctx, day, p))));
+          items.map((p) => stopCard(ctx, day, { plan: p, idea: (p.ideaId && ctx.trip.ideas.find((i) => i.id === p.ideaId)) || null }, today)));
       })));
 };
 
