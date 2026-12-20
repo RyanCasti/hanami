@@ -423,3 +423,12 @@ test('planMapUrl: the plan Maps link, then the place one, then a saved Maps link
   assert.equal(planMapUrl(t, { text: 'Taxi to the pier', url: 'https://ex.com' }, null), null);
   assert.equal(planMapUrl(t, { text: 'Noodle Bar', meal: 'lunch', city: 'harbor' }, null).search, true);
 });
+
+test('foodMapUrl searches the name before any dash, with the neighbourhood, so a chain finds its branch', () => {
+  const t = { cities: [{ id: 'harbor', name: 'Harbor' }] };
+  assert.equal(foodMapUrl(t, { title: 'Noodle Bar — late night', area: 'Old Quay', city: 'harbor' }).href,
+    'https://www.google.com/maps/search/?api=1&query=Noodle%20Bar%2C%20Old%20Quay%2C%20Harbor%2C%20Japan');
+  // An area already in the name isn't repeated.
+  assert.equal(foodMapUrl(t, { title: 'Noodle Bar Old Quay', area: 'Old Quay', city: 'harbor' }).href,
+    'https://www.google.com/maps/search/?api=1&query=Noodle%20Bar%20Old%20Quay%2C%20Harbor%2C%20Japan');
+});

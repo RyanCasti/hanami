@@ -166,9 +166,11 @@ export const foodMapUrl = (trip, idea) => {
   if (own) return { href: own, search: false };
   const main = safeUrl(idea.url);
   if (main && linkKind(main) === 'maps') return { href: main, search: false };
-  const name = String(idea.title ?? '').trim();
+  // The name before any " — note", then the neighbourhood, so a chain finds the right branch.
+  const name = String(idea.title ?? '').split(' — ')[0].trim();
   if (!name) return null;
-  const query = [name, cityName(trip, idea.city), 'Japan'].filter(Boolean).join(', ');
+  const area = typeof idea.area === 'string' ? idea.area.trim() : '';
+  const query = [name, name.toLowerCase().includes(area.toLowerCase()) ? '' : area, cityName(trip, idea.city), 'Japan'].filter(Boolean).join(', ');
   return { href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`, search: true };
 };
 
@@ -183,7 +185,7 @@ export const planMapUrl = (trip, plan, idea) => {
     const href = safeUrl(u);
     if (href && linkKind(href) === 'maps') return { href, search: false };
   }
-  if (idea) return foodMapUrl(trip, { title: String(idea.title ?? '').split(' — ')[0], city: idea.city });
+  if (idea) return foodMapUrl(trip, idea);
   return plan?.meal ? foodMapUrl(trip, { title: plan.text, city: plan.city ?? null }) : null;
 };
 
