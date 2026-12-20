@@ -12,7 +12,7 @@ import { packageOf } from '../packages.js';
 import {
   isFood, isHidden, bookWhen, foodSummary, targetsOf, bookedDates, mealsOf, mealsText, MEAL_LABELS, notesFor,
   bookedFood, foodRanking, mergeOrder, reorder, moveToRank, bookSoon, ratingOf, ratingText,
-  FOOD_SORTS, sortByRating,
+  FOOD_SORTS, sortByRating, districtKey, districtGroups,
 } from '../journal.js';
 import { noteCard, detailsList } from './stays.js';
 import { whenBadge, mapLink } from './meals.js';
@@ -36,6 +36,7 @@ let status = 'all'; // booking status in the ranking
 let cuisine = 'all'; // food type: a CUISINES id, 'none' (no type yet) or 'all'
 let sortBy = 'ours'; // the ranking's order: ours, or highest Tabelog / Google first
 let rankCity = null; // whose ranking shows: a city id, or 'other' (null: the first city with places)
+let district = 'all'; // the ranking's neighbourhood: a districtKey ('' for places with none) or 'all'
 const open = new Set(); // cards showing their details
 let refocus = null; // after a keyboard move, the grip to focus again
 let refocusTimer = 0;
@@ -60,6 +61,11 @@ export const foodSheet = (ctx, idea = null) => {
       const input = (value, props = {}) => h('input', { class: 'input', value: value ?? '', autocomplete: 'off', ...props });
       const title = input(idea?.title, { maxLength: 120, placeholder: 'Fuunji', autofocus: !idea });
       const area = input(idea?.area, { maxLength: 60, placeholder: 'Shinjuku' });
+      // The neighbourhood it's filed under in the ranking's area filter, picked from the ones already in use.
+      const districtInput = input(idea?.district, { maxLength: 40, placeholder: 'Shinjuku' });
+      const districtNames = [...new Set(trip.ideas.filter((i) => isFood(i) && i.district?.trim()).map((i) => i.district.trim()))].sort();
+      districtInput.setAttribute('list', 'district-options');
+      const districtOptions = h('datalist', { id: 'district-options' }, districtNames.map((d) => h('option', { value: d })));
       const city = choiceChips({ label: 'City', value: idea?.city ?? null, allowNone: true, options: trip.cities.map((c) => ({ value: c.id, label: c.name })) });
       const type = choiceChips({
         label: 'Type',
@@ -199,6 +205,7 @@ export const foodSheet = (ctx, idea = null) => {
         const fields = {
           title: title.value.trim() || hostLabel(url),
           area: area.value.trim(),
+          district: districtInput.value.trim() || null,
           city: city.value,
           cuisine: type.value,
           summary: summary.value.trim(),
@@ -225,6 +232,7 @@ export const foodSheet = (ctx, idea = null) => {
           filter = 'all';
           status = 'all';
           cuisine = 'all';
+          district = 'all';
           await ctx.commit({ type: 'addIdea', idea: { id: foodId, kind: 'food', ...fields } });
         }
         if (picked) {
@@ -243,6 +251,8 @@ export const foodSheet = (ctx, idea = null) => {
         h('div', { class: 'field-pair' },
           field('Area', area, 'Neighbourhood: Ginza, Shinjuku, Gion'),
           h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'City'), city)),
+        field('Area filter', districtInput, 'The neighbourhood to file it under: Shinjuku covers Nishi-Shinjuku. Blank uses the area'),
+        districtOptions,
         h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Type'), h('div', { class: 'cuisine-pick' }, type)),
         field('Description', summary, 'A line or two: what it is, what to order'),
         photoField,
@@ -617,13 +627,17 @@ const rankingSection = (ctx, pool, today) => {
   const ranking = group.list;
   const city = group.key === OTHER ? null : group.key;
   const ids = ranking.map((i) => i.id);
-  const inStatus = (i) => inCuisine(i) && (status === 'all' || (i.booking ?? '') === status);
+  // Neighbourhoods in this city's ranking. One you picked that has nothing left here falls back to all.
+  const districts = districtGroups(ranking);
+  if (district !== 'all' && !districts.some((d) => d.key === district)) district = 'all';
+  const inDistrict = (i) => district === 'all' || districtKey(i) === district;
+  const inStatus = (i) => inCuisine(i) && inDistrict(i) && (status === 'all' || (i.booking ?? '') === status);
   const ours = sortBy === 'ours';
   const shownList = sortByRating(ranking.filter(inStatus), sortBy);
   const shown = shownList.map((i) => i.id);
   const byName = FOOD_SORTS.find((x) => x.value === sortBy)?.label;
   const onDrop = (newShown, moved) => ctx.commit({ type: 'setFoodRank', ids: mergeOrder(ids, newShown), moved, city });
-  const count = (v) => ranking.filter((i) => inCuisine(i) && (v === 'all' || (i.booking ?? '') === v)).length;
+  const count = (v) => ranking.filter((i) => inCuisine(i) && inDistrict(i) && (v === 'all' || (i.booking ?? '') === v)).length;
   const cities = groups.length > 1 && h('div', { class: 'food-cities', role: 'group', 'aria-label': 'Which city' },
     groups.map((g) => h('button', {
       type: 'button',
@@ -633,6 +647,7 @@ const rankingSection = (ctx, pool, today) => {
         click: () => {
           if (g.key === group.key) return;
           rankCity = g.key;
+          district = 'all';
           ctx.go('food');
         },
       },
@@ -649,6 +664,22 @@ const rankingSection = (ctx, pool, today) => {
         },
       },
     }, `${f.label} ${count(f.value)}`)));
+  // All Tokyo | Shinjuku 7 | Ginza 20 …: narrows the ranking to one neighbourhood. Tap again for the whole city.
+  const areaChip = (value, label, n) => h('button', {
+    type: 'button',
+    class: 'chip cuisine-chip',
+    'aria-pressed': String(district === value),
+    on: {
+      click: () => {
+        district = district === value && value !== 'all' ? 'all' : value;
+        ctx.go('food');
+      },
+    },
+  }, label, h('span', { class: 'cuisine-n' }, String(n)));
+  const areas = districts.length > 1 && h('div', { class: 'cuisine-filters food-areas', role: 'group', 'aria-label': `Area in ${group.name}` },
+    areaChip('all', group.key === OTHER ? 'Everywhere' : `All ${group.name}`, ranking.length),
+    districts.map((d) => areaChip(d.key, d.label, d.n)));
+  const areaName = districts.find((d) => d.key === district)?.label;
   const sorts = h('div', { class: 'food-sort', role: 'group', 'aria-label': 'Sort by' },
     h('span', { class: 'food-sort-label' }, 'Sort'),
     FOOD_SORTS.map((x) => h('button', {
@@ -673,13 +704,14 @@ const rankingSection = (ctx, pool, today) => {
       h('h3', { class: 'section-title small' }, groups.length > 1 || group.key === OTHER ? 'Our ranking' : `Our ${group.name} ranking`),
       h('p', { class: 'section-sub' }, sub)),
     cities,
+    areas,
     ranking.length > 1 && sorts,
-    ranking.some(inCuisine) && chips,
+    ranking.some((i) => inCuisine(i) && inDistrict(i)) && chips,
     shownList.length
       ? h('ol', { class: 'fcard-list' }, shownList.map((i) => foodCard(ctx, i, today, { n: ids.indexOf(i.id) + 1, sortable: ours, rankable: true, ids, shown, onDrop, city })))
       : h('div', { class: 'empty' }, h('strong', {}, !ranking.length ? 'Nothing left to rank'
-        : ranking.some(inCuisine) ? 'Nothing here with that status'
-          : `No ${cuisineLabel().toLowerCase()} left to rank in ${group.name}`), 'Add a place, or pick another filter.'));
+        : ranking.some((i) => inCuisine(i) && inDistrict(i)) ? 'Nothing here with that status'
+          : `No ${cuisineLabel().toLowerCase()} left to rank in ${district === 'all' ? group.name : areaName}`), 'Add a place, or pick another filter.'));
 };
 
 const cuisineLabel = () => (cuisine === 'none' ? 'Places with no type' : CUISINES.find((c) => c.id === cuisine)?.label || 'Places');

@@ -245,7 +245,7 @@ test('shopping: add, edit, tick and delete', () => {
 
 test('editIdea saves the food card fields: description, area, ratings, photo', () => {
   let t = applyOp(fixture(), { type: 'addIdea', idea: { id: 'f1', title: 'Fuunji', kind: 'food' } }, 'p1').trip;
-  const fields = { summary: 'Tsukemen', area: 'Shinjuku', google: 4.4, tabelog: 3.72, photo: 'photos/f1-abc.jpg' };
+  const fields = { summary: 'Tsukemen', area: 'Shinjuku', district: 'Shinjuku', google: 4.4, tabelog: 3.72, photo: 'photos/f1-abc.jpg' };
   t = applyOp(t, { type: 'editIdea', id: 'f1', fields }, 'p1').trip;
   for (const [k, v] of Object.entries(fields)) assert.equal(t.ideas[1][k], v);
 });

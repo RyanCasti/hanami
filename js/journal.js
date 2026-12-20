@@ -304,6 +304,28 @@ export const targetsOf = (idea) => (Array.isArray(idea?.targets) ? idea.targets 
     note: typeof t.note === 'string' ? t.note.trim() : '',
   }));
 
+// The neighbourhood a place is filed under for the Food tab's area filter: its district (Shinjuku covers
+// Nishi-Shinjuku and Shinjuku-gyoemmae), else its area. '' when it has neither.
+export const districtOf = (idea) => {
+  const d = typeof idea?.district === 'string' ? idea.district.trim() : '';
+  if (d) return d;
+  return typeof idea?.area === 'string' ? idea.area.trim() : '';
+};
+
+// One entry per neighbourhood in a list of places, biggest first, then A to Z; places with none last.
+// Names are matched ignoring case, so 'ginza' and 'Ginza' are one district (shown as first spelled).
+export const districtKey = (idea) => districtOf(idea).toLowerCase();
+export const districtGroups = (list) => {
+  const groups = new Map();
+  for (const i of list) {
+    const key = districtKey(i);
+    const g = groups.get(key) || { key, label: districtOf(i) || 'No area', n: 0 };
+    g.n += 1;
+    groups.set(key, g);
+  }
+  return [...groups.values()].sort((a, b) => (a.key === '') - (b.key === '') || b.n - a.n || a.label.localeCompare(b.label));
+};
+
 export const foodSummary = (list) => {
   const n = (b) => list.filter((i) => bookingOf(i) === b).length;
   return [

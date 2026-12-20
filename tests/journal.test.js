@@ -4,7 +4,7 @@ import { normalize } from '../js/model.js';
 import { TODO_GROUPS } from '../js/model.js';
 import {
   titleWords, datesLine, dayGroups, daySubtitle, ideaFilters,
-  foodMapUrl, bookWhen, foodOrder, foodSummary, reorder, targetsOf, bookedDates, bookedFood, foodRanking, mergeOrder, moveToRank, bookSoon, ratingOf, ratingText, sortByRating, dayMeals, mealChoices, mealsText,
+  foodMapUrl, bookWhen, foodOrder, foodSummary, reorder, targetsOf, bookedDates, bookedFood, foodRanking, mergeOrder, moveToRank, bookSoon, ratingOf, ratingText, sortByRating, districtOf, districtGroups, dayMeals, mealChoices, mealsText,
   TODO_LABELS, todoSummary, stayGroupLabel, stayIndex, stayMapUrl, notesFor, stayTimeline,
 } from '../js/journal.js';
 
@@ -384,4 +384,28 @@ test('stayTimeline merges nights per hotel and marks unbooked runs', () => {
   assert.equal(stayIndex(t).find((s) => s.id === 'tokyo').note, 'Part booked');
   assert.equal(stayIndex(t).find((s) => s.id === 'hakone').note, 'Booked');
   assert.deepEqual(stayTimeline(normalize({})), []);
+});
+
+test('districtOf: the district, else the area, trimmed; empty when neither', () => {
+  assert.equal(districtOf({ district: ' Old Quay ', area: 'Quay Steps' }), 'Old Quay');
+  assert.equal(districtOf({ district: '', area: 'Quay Steps ' }), 'Quay Steps');
+  assert.equal(districtOf({ district: null, area: null }), '');
+  assert.equal(districtOf({}), '');
+});
+
+test('districtGroups: one per neighbourhood ignoring case, biggest first, A to Z, none last', () => {
+  const list = [
+    { id: 'a', district: 'Old Quay' },
+    { id: 'b', area: 'old quay' },
+    { id: 'c', district: 'Hilltop' },
+    { id: 'd' },
+    { id: 'e', area: 'Bridge End' },
+  ];
+  assert.deepEqual(districtGroups(list), [
+    { key: 'old quay', label: 'Old Quay', n: 2 },
+    { key: 'bridge end', label: 'Bridge End', n: 1 },
+    { key: 'hilltop', label: 'Hilltop', n: 1 },
+    { key: '', label: 'No area', n: 1 },
+  ]);
+  assert.deepEqual(districtGroups([]), []);
 });
