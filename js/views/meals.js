@@ -117,9 +117,11 @@ export const stopCard = (ctx, day, { plan, idea }, today) => {
   const tagText = [plan.tag, idea?.tag].find((t) => typeof t === 'string' && t.trim())?.trim();
   const tag = tagText && h('span', { class: 'badge tbc' }, tagText);
   const badge = idea && (food || idea.booking) && whenBadge(idea, today);
+  // The plan's own description (what you're doing that day), else its place's.
+  const summary = [plan.summary, idea?.summary].find((t) => typeof t === 'string' && t.trim())?.trim();
   const head = [
     h('span', { class: 'meal-name' }, name),
-    idea?.summary?.trim() && h('span', { class: 'meal-summary' }, idea.summary.trim()),
+    summary && h('span', { class: 'meal-summary' }, summary),
     (plan.time || badge || tag) && h('span', { class: 'meal-meta' },
       plan.time && h('span', { class: 'meal-time' }, icon('clock', 14), plan.time),
       badge, tag),
