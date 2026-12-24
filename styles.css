@@ -1273,6 +1273,7 @@ textarea.input.short { min-height: 64px; }
 .rail-note.booked { color: var(--teal); }
 
 .stay-group { margin-top: 34px; scroll-margin-top: 16px; }
+.booked-card, .stay { scroll-margin-top: 16px; }
 .flights-group { margin-top: 0; }
 .timeline-group { margin-top: 0; margin-bottom: 34px; }
 .timeline-group + .flights-group { margin-top: 0; }
@@ -1402,7 +1403,7 @@ textarea.input.short { min-height: 64px; }
 .note-items span { font-size: 14px; color: var(--ink-2); }
 
 @media (min-width: 960px) {
-  .stay-group { scroll-margin-top: 90px; }
+  .stay-group, .booked-card, .stay { scroll-margin-top: 90px; }
   .flights { grid-template-columns: 1fr 1fr; }
   .notes { grid-template-columns: 1fr 1fr; }
   .booked-card { padding: 34px 36px 30px; }

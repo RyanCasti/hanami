@@ -75,8 +75,10 @@ const stayLinks = (ctx, stay) => {
   return (map || link) && h('div', { class: 'stay-link' }, map, link);
 };
 
+const cardId = (id) => `stay-card-${id}`;
+
 const bookedCard = (ctx, stay) =>
-  h('article', { class: 'booked-card' },
+  h('article', { class: 'booked-card', id: cardId(stay.id) },
     frame(),
     h('div', { class: 'stay-head' },
       h('h3', { class: 'stay-name' }, stay.name),
@@ -120,7 +122,7 @@ const statusSheet = (ctx, stay) => {
 };
 
 const stayRow = (ctx, stay) =>
-  h('li', { class: `stay ${stay.status}` },
+  h('li', { class: `stay ${stay.status}`, id: cardId(stay.id) },
     h('div', {},
       h('h3', { class: 'stay-name' }, stay.name),
       stay.area && h('p', { class: 'stay-area' }, stay.area),
@@ -208,7 +210,7 @@ export const noteCard = (note) =>
     Array.isArray(note.items) && h('ul', { class: 'note-items' },
       ...note.items.map((it) => h('li', {}, h('strong', {}, it.name), h('span', {}, it.text)))));
 
-export const render = ({ main: root, rail }, ctx) => {
+export const render = ({ main: root, rail }, ctx, { arg } = {}) => {
   const { trip } = ctx;
   const index = stayIndex(trip);
   add(rail, index.length > 0 && h('div', { class: 'rail-group' },
@@ -229,4 +231,7 @@ export const render = ({ main: root, rail }, ctx) => {
       h('div', { class: 'section-head' }, h('h2', { class: 'section-title small' }, 'Good to know')),
       h('div', { class: 'notes' }, notesFor(trip, 'stays').map(noteCard))),
   );
+  // Opened from a day's hotel tile: go straight to that hotel, or to the city's section when none is chosen yet.
+  const target = arg && [cardId(arg), `stay-${arg}`].find((id) => document.getElementById(id));
+  if (target) requestAnimationFrame(() => document.getElementById(target)?.scrollIntoView({ behavior: 'instant', block: 'start' }));
 };

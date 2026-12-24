@@ -13,7 +13,7 @@ test('every file the offline cache lists exists, so install never fails', () => 
 });
 
 test('the cache version is bumped for the new Food tab', () => {
-  assert.match(src, /const CACHE = 'hanami-shell-v40';/);
+  assert.match(src, /const CACHE = 'hanami-shell-v41';/);
 });
 
 test('install fetches fresh copies, not whatever the browser cache holds', () => {

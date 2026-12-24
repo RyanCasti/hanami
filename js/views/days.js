@@ -112,7 +112,7 @@ const sleepLine = (ctx, day, isLast) => {
   }
   const stay = stayFor(ctx.trip, day.sleep, day.date);
   const options = ctx.trip.stays.filter((s) => s.group === day.sleep && s.status === 'option').length;
-  return h('button', { type: 'button', class: 'day-sleep', on: { click: () => ctx.go('stays') } },
+  return h('button', { type: 'button', class: 'day-sleep', on: { click: () => ctx.go('stays', stay ? stay.id : day.sleep) } },
     icon('stays', 18),
     h('span', { class: 'day-sleep-name' }, stay ? stay.name : 'Hotel not chosen yet'),
     stay
