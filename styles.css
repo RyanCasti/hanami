@@ -622,16 +622,16 @@ textarea.input { min-height: 84px; resize: vertical; line-height: 1.5; }
 .day-pkg-hrs { flex: none; font-size: 12.5px; color: var(--teal); }
 .day-pkg-go { flex: none; color: var(--pink); }
 
+/* One row always: a long hotel name wraps beside the icon. 22px is a full pill at one line and still clears the icon at three. */
 .day-sleep {
   display: inline-flex;
   align-items: center;
-  flex-wrap: wrap;
   gap: 10px;
   max-width: 100%;
   margin-top: 20px;
   padding: 9px 16px 9px 14px;
   border: 1px solid var(--line-strong);
-  border-radius: 999px;
+  border-radius: 22px;
   background: transparent;
   color: var(--ink);
   font-size: 14.5px;
@@ -639,7 +639,8 @@ textarea.input { min-height: 84px; resize: vertical; line-height: 1.5; }
 }
 button.day-sleep:hover { border-color: color-mix(in srgb, var(--teal) 50%, transparent); }
 .day-sleep .icon { width: 18px; height: 18px; color: var(--teal); flex: none; }
-.day-sleep-name { overflow-wrap: anywhere; }
+.day-sleep-name { min-width: 0; overflow-wrap: anywhere; }
+.day-sleep .badge { flex: none; }
 
 .timeline { list-style: none; margin: 24px 0 0; padding: 0; display: grid; gap: 12px; }
 .timeline li { display: grid; grid-template-columns: 48px 10px minmax(0, 1fr); align-items: baseline; gap: 10px; font-size: 15.5px; }
