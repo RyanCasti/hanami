@@ -13,6 +13,21 @@ const STATUS_VERBS = {
 
 const pick = (obj, keys) => Object.fromEntries(keys.filter((k) => k in (obj || {})).map((k) => [k, obj[k]]));
 const str = (v) => (typeof v === 'string' ? v : '');
+// A shopping item's optional fields, tidied. Empty ones are left out of the file.
+const SHOP_EXTRAS = {
+  price: (v) => str(v).trim(),
+  url: (v) => str(v).trim(),
+  alsoAt: (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string' && x) : []),
+};
+const setShopExtras = (item, fields) => {
+  for (const [key, tidy] of Object.entries(SHOP_EXTRAS)) {
+    if (!(key in fields)) continue;
+    const v = tidy(fields[key]);
+    if (v.length) item[key] = v;
+    else delete item[key];
+  }
+  return item;
+};
 const UNCHANGED = (trip) => ({ trip, changed: false, message: '' });
 
 const handlers = {
@@ -33,6 +48,11 @@ const handlers = {
     const idea = t.ideas.find((i) => i.id === id);
     if (!idea) return null;
     t.ideas = t.ideas.filter((i) => i.id !== id);
+    // The shopping list can't point at a shop that's gone.
+    for (const x of t.shopping) {
+      if (x.ideaId === id) x.ideaId = null;
+      if (Array.isArray(x.alsoAt)) x.alsoAt = x.alsoAt.filter((a) => a !== id);
+    }
     return `removed idea "${idea.title || 'link'}"`;
   },
   // The Food tab's ranking: ids get ranks 1, 2, 3… and every other food place loses its rank.
@@ -112,7 +132,7 @@ const handlers = {
   addShop(t, { item }, by) {
     const text = typeof item?.text === 'string' ? item.text.trim() : '';
     if (!item?.id || !text || t.shopping.some((x) => x.id === item.id)) return null;
-    t.shopping.push({ id: item.id, text, note: str(item.note).trim(), ideaId: item.ideaId || null, done: false, doneBy: null, by, added: todayIso() });
+    t.shopping.push(setShopExtras({ id: item.id, text, note: str(item.note).trim(), ideaId: item.ideaId || null, done: false, doneBy: null, by, added: todayIso() }, item));
     return `added "${text}" to the shopping list`;
   },
   editShop(t, { id, fields }) {
@@ -122,9 +142,10 @@ const handlers = {
     if (typeof fields.text === 'string' && fields.text.trim()) next.text = fields.text.trim();
     if ('note' in fields) next.note = str(fields.note).trim();
     if ('ideaId' in fields) next.ideaId = fields.ideaId || null;
+    setShopExtras(next, fields);
     if (JSON.stringify(next) === JSON.stringify(item)) return null;
-    Object.assign(item, next);
-    return `edited "${item.text}" on the shopping list`;
+    t.shopping[t.shopping.indexOf(item)] = next;
+    return `edited "${next.text}" on the shopping list`;
   },
   setShopDone(t, { id, done }, by) {
     const item = t.shopping.find((x) => x.id === id);

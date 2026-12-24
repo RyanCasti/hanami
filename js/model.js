@@ -65,7 +65,7 @@ export const normalize = (raw) => {
   t.trip = trip;
   t.ideas = t.ideas.map((i) => ({ ...i, title: str(i.title), note: str(i.note), hearts: Array.isArray(i.hearts) ? i.hearts : [] }));
   t.todos = t.todos.map((x) => ({ ...x, text: str(x.text), group: oneOf(x.group, TODO_GROUPS, 'admin'), due: dateOrNull(x.due) }));
-  t.shopping = t.shopping.map((x) => ({ ...x, text: str(x.text), note: str(x.note), done: x.done === true }));
+  t.shopping = t.shopping.map((x) => ({ ...x, text: str(x.text), note: str(x.note), ...(x.price !== undefined && { price: str(x.price) }), done: x.done === true }));
   t.stays = t.stays.map((s) => ({
     ...s,
     name: str(s.name),

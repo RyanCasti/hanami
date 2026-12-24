@@ -5,7 +5,7 @@ import { formatDay, formatShort, weekdayShort, todayIso } from '../dates.js';
 import { cityOf, personName, stayFor, KINDS, SLOTS, MEALS, MEAL_SLOT } from '../model.js';
 import { safeUrl, hostLabel, linkKind, newId, safeStorage } from '../safe.js';
 import { linkChip, SLOT_INFO } from './days.js';
-import { ideaFilters, isFood, mealsOf, MEAL_LABELS } from '../journal.js';
+import { ideaFilters, isFood, mealsOf, districtOf, MEAL_LABELS } from '../journal.js';
 import {
   packagesOf, packageOf, packageIdeas, pairsFor, allPackages, assignmentOf, packagesOn, unplaced, hoursText,
   dayLoad, checkPlacement, dayWarnings, dayFixed, offDayStops, draftChanges,
@@ -57,12 +57,16 @@ const ideaSheet = (ctx, idea = null) => {
       // Food has its own tab, so it isn't offered here.
       const kind = choiceChips({ label: 'Kind', value: idea?.kind ?? 'see', options: KINDS.filter((k) => k !== 'food').map((k) => ({ value: k, label: KIND_INFO[k].label })) });
       const pkg = packageChips(trip, idea);
+      const area = h('input', { class: 'input', value: districtOf(idea), maxLength: 40, placeholder: 'Ginza', autocomplete: 'off' });
+      area.setAttribute('list', 'idea-area-options');
+      const areaOptions = h('datalist', { id: 'idea-area-options' },
+        [...new Set(trip.ideas.filter((i) => i.kind === 'shop').map(districtOf).filter(Boolean))].sort().map((a) => h('option', { value: a })));
       const error = h('p', { class: 'lock-error', role: 'alert' });
       const save = async () => {
         const url = link.value.trim();
         if (url && !safeUrl(url)) return (error.textContent = 'Links need to start with https://');
         if (!url && !title.value.trim()) return (error.textContent = 'Add a link or a name first.');
-        const fields = { title: title.value.trim() || hostLabel(safeUrl(url)), url: safeUrl(url), note: note.value.trim(), city: city.value, kind: kind.value, ...(pkg && { package: pkg.value }) };
+        const fields = { title: title.value.trim() || hostLabel(safeUrl(url)), url: safeUrl(url), note: note.value.trim(), city: city.value, kind: kind.value, ...(pkg && { package: pkg.value }), ...(area.value.trim() !== districtOf(idea) && { district: area.value.trim() || null }) };
         if (done) return;
         done = true;
         close();
@@ -77,6 +81,8 @@ const ideaSheet = (ctx, idea = null) => {
         field('Note', note),
         h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'City'), city),
         h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Kind'), kind),
+        field('Area (optional)', area, 'The Shop tab groups what you’re buying by area'),
+        areaOptions,
         pkg && packageField(pkg),
         error,
         h('div', { class: 'sheet-actions' },

@@ -129,6 +129,8 @@ export const validateTrip = (raw) => {
     need(typeof x.text === 'string' && x.text.trim() !== '', `${w}.text is missing`);
     need(x.note === undefined || x.note === null || typeof x.note === 'string', `${w}.note must be text or null`);
     need(x.ideaId === undefined || x.ideaId === null || ideaIds.has(x.ideaId), `${w}.ideaId must be an idea id or null`);
+    need(x.alsoAt === undefined || x.alsoAt === null || (Array.isArray(x.alsoAt) && x.alsoAt.every((a) => ideaIds.has(a))), `${w}.alsoAt must be a list of idea ids`);
+    need(x.price === undefined || x.price === null || typeof x.price === 'string', `${w}.price must be text or null`);
     need(typeof x.done === 'boolean', `${w}.done must be true or false`);
     person(x.doneBy, `${w}.doneBy`);
     person(x.by, `${w}.by`);
