@@ -644,11 +644,11 @@ textarea.input { min-height: 84px; resize: vertical; line-height: 1.5; }
 .is-past { opacity: 0.62; transition: opacity 0.2s; }
 .is-past:hover, .is-past:focus-within, .is-past:has([aria-expanded='true']) { opacity: 1; }
 
-/* Before the trip: one booked thing a day to look forward to. */
+/* At the end of today's card, during the trip: the next booked thing after today. */
 .look {
   display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: 14px;
-  width: 100%; margin-bottom: 14px; padding: 10px 14px 10px 10px; border-radius: 6px;
-  border: 1px solid var(--paper-edge); background: var(--paper); color: var(--ink); text-align: left;
+  width: 100%; margin-top: 26px; padding: 10px 14px 10px 10px; border-radius: 6px;
+  border: 1px solid var(--line-strong); background: var(--paper); color: var(--ink); text-align: left;
 }
 .look:hover { border-color: color-mix(in srgb, var(--pink-fill) 45%, transparent); }
 .look-photo {
@@ -671,7 +671,6 @@ textarea.input { min-height: 84px; resize: vertical; line-height: 1.5; }
   align-items: center;
   gap: 10px;
   max-width: 100%;
-  margin-top: 20px;
   padding: 9px 16px 9px 14px;
   border: 1px solid var(--line-strong);
   border-radius: 22px;
@@ -684,6 +683,27 @@ button.day-sleep:hover { border-color: color-mix(in srgb, var(--teal) 50%, trans
 .day-sleep .icon { width: 18px; height: 18px; color: var(--teal); flex: none; }
 .day-sleep-name { min-width: 0; overflow-wrap: anywhere; }
 .day-sleep .badge { flex: none; }
+
+.day-hotel { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 20px; }
+
+/* The taxi card: the hotel in large Japanese, to hold up to the driver. System Japanese fonts, for clear kanji. */
+.taxi-btn {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 4px; border: 0; background: none;
+  color: var(--pink); font-size: 14px;
+}
+.taxi-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
+.taxi {
+  display: grid; gap: 14px; padding: 22px 18px; border-radius: 6px; border: 1px solid var(--line-strong);
+  font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Noto Sans CJK JP', 'Yu Gothic', Meiryo, sans-serif;
+  color: var(--ink); overflow-wrap: anywhere;
+}
+.taxi-ask { font-size: 18px; line-height: 1.5; }
+.taxi-name { font-size: 30px; line-height: 1.35; font-weight: 700; white-space: pre-line; text-wrap: balance; }
+.taxi-address { font-size: 25px; line-height: 1.5; white-space: pre-line; }
+.taxi-phone { font-size: 22px; line-height: 1.4; }
+.taxi-phone a { color: inherit; }
+.taxi-note { padding-top: 14px; border-top: 1px solid var(--line-strong); font-size: 19px; line-height: 1.5; font-weight: 700; }
+.taxi-english { font-size: 14px; color: var(--ink-2); }
 
 .timeline { list-style: none; margin: 24px 0 0; padding: 0; display: grid; gap: 12px; }
 .timeline li { display: grid; grid-template-columns: 48px 10px minmax(0, 1fr); align-items: baseline; gap: 10px; font-size: 15.5px; }

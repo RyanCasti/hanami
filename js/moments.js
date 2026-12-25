@@ -1,5 +1,5 @@
-// Pure helpers for the small moments: the daily greeting, the look-forward card before the trip, and what's next
-// on the day. No DOM here, so they are unit-tested.
+// Pure helpers for the small moments: the daily greeting, what's next on the day, and the next
+// booked thing after it. No DOM here, so they are unit-tested.
 import { countdown, addDays } from './dates.js';
 import { cityOf } from './model.js';
 
@@ -54,7 +54,7 @@ export const nowNext = (trip, date, mins) => {
   return { now, next, past, tomorrow: (!next && after && timedStops(trip, after)[0]) || null };
 };
 
-/* ---------- before the trip ---------- */
+/* ---------- looking forward ---------- */
 
 // Booked places and hotels, in trip order: one entry each, on the first day they come up.
 export const highlights = (trip) => {
@@ -79,14 +79,10 @@ export const highlights = (trip) => {
   return out;
 };
 
-// One a day, the same on both phones. It counts back through the trip, so the day before you leave shows the
-// first thing you'll do.
+// During the trip only: the next booked thing after today. Before the trip it got in the way of planning.
 export const lookForward = (trip, today) => {
-  if (!trip.trip.start || !trip.trip.end) return null;
-  const c = countdown(trip, today);
-  if (c.phase !== 'before') return null;
-  const all = highlights(trip);
-  return all.length ? all[(c.days - 1) % all.length] : null;
+  if (!trip.days.some((d) => d.date === today)) return null;
+  return highlights(trip).find((x) => x.date > today) || null;
 };
 
 /* ---------- greeting ---------- */

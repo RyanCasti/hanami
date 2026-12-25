@@ -5,7 +5,7 @@ import { TODO_GROUPS } from '../js/model.js';
 import {
   titleWords, datesLine, dayGroups, daySubtitle, ideaFilters,
   foodMapUrl, planMapUrl, bookWhen, foodOrder, foodSummary, reorder, targetsOf, bookedDates, bookedFood, foodRanking, mergeOrder, moveToRank, bookSoon, ratingOf, ratingText, sortByRating, districtOf, districtGroups, dayMeals, mealChoices, mealsText,
-  TODO_LABELS, todoSummary, stayGroupLabel, stayIndex, stayMapUrl, notesFor, stayTimeline,
+  TODO_LABELS, todoSummary, stayGroupLabel, stayIndex, stayMapUrl, notesFor, stayTimeline, taxiInfo,
 } from '../js/journal.js';
 
 // Invented trip: this repo is public, so never use the real one here.
@@ -431,4 +431,12 @@ test('foodMapUrl searches the name before any dash, with the neighbourhood, so a
   // An area already in the name isn't repeated.
   assert.equal(foodMapUrl(t, { title: 'Noodle Bar Old Quay', area: 'Old Quay', city: 'harbor' }).href,
     'https://www.google.com/maps/search/?api=1&query=Noodle%20Bar%20Old%20Quay%2C%20Harbor%2C%20Japan');
+});
+
+test('taxiInfo gives the driver card, and nothing without a name and address', () => {
+  const t = { trip: { taxiAsk: ' To here, please ' } };
+  const taxi = { name: 'Pearl Inn', address: '1 Reef Road', phone: '012-345' };
+  assert.deepEqual(taxiInfo(t, { taxi }), { ...taxi, note: '', noteEnglish: '', ask: 'To here, please' });
+  assert.equal(taxiInfo({ trip: {} }, { taxi }).ask, '');
+  for (const bad of [null, undefined, {}, { taxi: null }, { taxi: { name: 'Pearl Inn' } }, { taxi: { name: 'Pearl Inn', address: ' ' } }]) assert.equal(taxiInfo(t, bad), null);
 });

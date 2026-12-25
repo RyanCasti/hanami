@@ -75,6 +75,16 @@ export const stayMapUrl = (trip, stay) => {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
 };
 
+// What a taxi driver needs to see, from a stay's `taxi`: the hotel in Japanese. null without a name and address.
+const words = (v) => (typeof v === 'string' ? v.trim() : '');
+export const taxiInfo = (trip, stay) => {
+  const t = stay?.taxi;
+  const name = words(t?.name);
+  const address = words(t?.address);
+  if (!name || !address) return null;
+  return { name, address, phone: words(t.phone), note: words(t.note), noteEnglish: words(t.noteEnglish), ask: words(trip.trip.taxiAsk) };
+};
+
 const stayForNight = (trip, group, date) => {
   const inGroup = trip.stays.filter((s) => s.group === group);
   const listed = (s) => Array.isArray(s.nights) && s.nights.length > 0;

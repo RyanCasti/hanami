@@ -28,6 +28,7 @@ export const validateTrip = (raw) => {
   const url = (v, where) => need(v === null || v === undefined || v === '' || (typeof v === 'string' && v.startsWith('https://')), `${where} must start with https:// or be null`);
   const enumOf = (v, allowed, where) => need(allowed.includes(v), `${where} must be one of ${allowed.join(', ')} (got ${JSON.stringify(v)})`);
 
+  need(trip.taxiAsk === undefined || trip.taxiAsk === null || typeof trip.taxiAsk === 'string', 'trip.taxiAsk must be text or null');
   const days = arr(raw.days);
   days.forEach((d, i) => {
     const w = `days[${i}]`;
@@ -141,6 +142,11 @@ export const validateTrip = (raw) => {
     enumOf(x?.group, GROUPS, `stays[${i}].group`);
     enumOf(x?.status, STATUSES, `stays[${i}].status`);
     url(x?.url, `stays[${i}].url`);
+    if (x?.taxi !== undefined && x?.taxi !== null) {
+      const t = isObj(x.taxi) ? x.taxi : {};
+      for (const k of ['name', 'address']) need(typeof t[k] === 'string' && t[k].trim() !== '', `stays[${i}].taxi.${k} is missing`);
+      for (const k of ['phone', 'note', 'noteEnglish']) need(t[k] === undefined || t[k] === null || typeof t[k] === 'string', `stays[${i}].taxi.${k} must be text or null`);
+    }
     if (x?.nights !== undefined) {
       need(Array.isArray(x.nights) && x.nights.length > 0 && x.nights.every((n) => DATE_RE.test(n ?? '')), `stays[${i}].nights must be a list of YYYY-MM-DD dates`);
       if (Array.isArray(x.nights)) x.nights.forEach((n) => need(days.some((d) => d.date === n && d.sleep === x.group), `stays[${i}].nights has ${JSON.stringify(n)}, which is not a night in ${x.group}`));

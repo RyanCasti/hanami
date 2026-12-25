@@ -6,6 +6,7 @@ import { safeUrl, newId } from '../safe.js';
 import { linkChip, frame } from './days.js';
 import { stayGroupLabel, stayGroupsShown, stayIndex, stayMapUrl, stayTimeline, notesFor } from '../journal.js';
 import { linkKind } from '../safe.js';
+import { taxiButton } from './taxi.js';
 
 const STATUS_LABEL = { option: 'Option', picked: 'Picked', 'ruled-out': 'Ruled out', booked: 'Booked' };
 const NOTE_ICON = { weather: 'weather', bag: 'bag', onsen: 'onsen', torii: 'torii' };
@@ -88,6 +89,7 @@ const bookedCard = (ctx, stay) =>
       `${formatShort(stay.nights[0])} to ${formatShort(addDays(stay.nights[stay.nights.length - 1], 1))}, ${stay.nights.length} night${stay.nights.length === 1 ? '' : 's'}`),
     stay.why && h('p', { class: 'stay-why' }, stay.why),
     stayLinks(ctx, stay),
+    taxiButton(ctx, stay),
     detailsList(ctx, stay.details));
 
 // Booking details as label and value rows (stays and booked food): copy buttons, email, phone and link values.

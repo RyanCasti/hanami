@@ -6,6 +6,7 @@ import { stayFor, cityOf, cuisineOf, SLOTS, MEALS, MEAL_SLOT } from '../model.js
 import { nowNext, nowMinutes, inText, lookForward } from '../moments.js';
 import { safeUrl, hostLabel, linkKind, newId, safeStorage } from '../safe.js';
 import { dayGroups, daySubtitle, isFood, MEAL_LABELS } from '../journal.js';
+import { taxiButton } from './taxi.js';
 import { stopCard, mealGap, mealSheet, stopMap } from './meals.js';
 import { assignmentOf, packagesOn, hoursText } from '../packages.js';
 
@@ -172,7 +173,7 @@ const nowStrip = (ctx, day) => {
 
 const KIND_TILE = { food: 'bowl', see: 'torii', shop: 'bag', night: 'moon', stay: 'stays' };
 
-// Before the trip: one booked thing a day to look forward to. Tap to open its day.
+// At the end of today's card, during the trip: the next booked thing after today. Tap to open its day.
 const lookCard = (ctx, today) => {
   const pick = lookForward(ctx.trip, today);
   if (!pick) return null;
@@ -206,7 +207,7 @@ const dayCard = (ctx, day, n, strip) => {
     h('h2', { class: 'day-date' }, formatFull(day.date)),
     subtitle && h('p', { class: 'day-sub' }, subtitle),
     strip,
-    sleepLine(ctx, day, n === trip.days.length),
+    h('div', { class: 'day-hotel' }, sleepLine(ctx, day, n === trip.days.length), day.sleep && taxiButton(ctx, stayFor(trip, day.sleep, day.date))),
     dayPackages(ctx, day),
     day.travel.length > 0 && h('ol', { class: 'timeline' },
       ...day.travel.map((t, i) => h('li', { dataset: { stop: `travel-${i}` } },
@@ -224,7 +225,8 @@ const dayCard = (ctx, day, n, strip) => {
             !ctx.readOnly && h('button', { type: 'button', class: 'slot-add', 'aria-label': `Add to ${SLOT_INFO[slot].label.toLowerCase()}`, on: { click: () => addPlanSheet(ctx, day, slot) } }, icon('plus'), 'Add')),
           meal && !hasMeal && mealGap(ctx, day, meal, MEAL_LABELS[meal]),
           items.map((p) => stopCard(ctx, day, { plan: p, idea: (p.ideaId && ctx.trip.ideas.find((i) => i.id === p.ideaId)) || null }, today)));
-      })));
+      })),
+    day.date === today && lookCard(ctx, today));
 };
 
 const typing = (el) => el instanceof Element && el.closest('input, textarea, select, [contenteditable="true"]') !== null;
@@ -343,7 +345,7 @@ export const render = ({ main: root, rail }, ctx, { arg } = {}) => {
   };
   document.addEventListener('keydown', keyHandler);
 
-  add(root, lookCard(ctx, today), track);
+  add(root, track);
   clearInterval(clockTimer);
   if (clock) {
     clock.draw();

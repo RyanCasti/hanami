@@ -80,12 +80,12 @@ test('highlights are booked places and hotels, once each, without the booking ad
   ]);
 });
 
-test('lookForward counts back to the first thing the day before, and stops once the trip starts', () => {
-  assert.equal(lookForward(trip, '2031-05-07').name, 'Kelp Bar');
-  assert.equal(lookForward(trip, '2031-05-06').name, 'Pearl Inn');
-  assert.equal(lookForward(trip, '2031-05-05').name, 'Kelp Bar');
-  assert.equal(lookForward(trip, '2031-05-08'), null);
-  assert.equal(lookForward({ ...trip, ideas: [], stays: [] }, '2031-05-07'), null);
+test('lookForward shows only during the trip: the next booked thing after today', () => {
+  const later = { ...trip, ideas: trip.ideas.map((i) => (i.id === 'i-aqua' ? { ...i, booking: 'booked' } : i)) };
+  assert.equal(lookForward(later, '2031-05-07'), null, 'never while planning');
+  assert.equal(lookForward(later, '2031-05-08').name, 'Aquarium');
+  assert.equal(lookForward(later, '2031-05-09'), null, 'nothing booked is left');
+  assert.equal(lookForward(later, '2031-05-11'), null);
 });
 
 test('greeting follows the clock and the trip', () => {

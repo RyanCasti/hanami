@@ -12,8 +12,8 @@ test('every file the offline cache lists exists, so install never fails', () => 
   }
 });
 
-test('the cache version is bumped for the Now and next strip', () => {
-  assert.match(src, /const CACHE = 'hanami-shell-v43';/);
+test('the cache version is bumped for the taxi card', () => {
+  assert.match(src, /const CACHE = 'hanami-shell-v44';/);
 });
 
 test('install fetches fresh copies, not whatever the browser cache holds', () => {
@@ -25,8 +25,12 @@ test('the new modules and art are cached for offline use', () => {
   for (const p of ['./js/journal.js', './js/art.js', './art/wash-mist.svg', './art/wash-moonlit.svg']) assert.ok(shell.includes(p), p);
 });
 
-test('the greeting, look-forward and next-stop helpers are cached for offline use', () => {
+test('the greeting, next-stop and look-forward helpers are cached for offline use', () => {
   assert.ok(shell.includes('./js/moments.js'));
+});
+
+test('the taxi card is cached for offline use', () => {
+  assert.ok(shell.includes('./js/views/taxi.js'));
 });
 
 test('the Food tab is cached for offline use', () => {

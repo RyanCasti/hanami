@@ -225,3 +225,14 @@ test('a plan summary is text', () => {
   t.days[0].plan[0].summary = 4;
   assert.match(validateTrip(t).join('\n'), /plan\[0\]\.summary/);
 });
+
+test('a stay can carry a taxi card, which needs a name and address', () => {
+  const t = good();
+  t.trip.taxiAsk = 'To here, please';
+  t.stays[0].taxi = { name: 'Inn', address: '1 Road', phone: '012-345' };
+  assert.deepEqual(validateTrip(t), []);
+  t.stays[0].taxi = { name: 'Inn', phone: 12345 };
+  const out = validateTrip(t).join('\n');
+  assert.match(out, /stays\[0\]\.taxi\.address is missing/);
+  assert.match(out, /stays\[0\]\.taxi\.phone must be text/);
+});
