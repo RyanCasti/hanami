@@ -10,6 +10,8 @@ import { safeStorage } from './safe.js';
 import { countdown, todayIso } from './dates.js';
 import { titleWords, datesLine } from './journal.js';
 import { emblem, branch } from './art.js';
+import { greeting } from './moments.js';
+import { petalFall } from './fx.js';
 import * as days from './views/days.js';
 import * as ideas from './views/ideas.js';
 import * as food from './views/food.js';
@@ -73,13 +75,13 @@ const setTheme = (choice) => {
 /* ---------- status pill ---------- */
 
 let statusTimer = null;
-const setStatus = (text, tone = 'quiet', sticky = false) => {
+const setStatus = (text, tone = 'quiet', sticky = false, ms = 1800) => {
   const el = $('status');
   clearTimeout(statusTimer);
   el.textContent = text || '';
   el.dataset.tone = tone;
   el.classList.toggle('show', Boolean(text));
-  if (text && !sticky) statusTimer = setTimeout(() => el.classList.remove('show'), 1800);
+  if (text && !sticky) statusTimer = setTimeout(() => el.classList.remove('show'), ms);
 };
 
 /* ---------- header ---------- */
@@ -122,7 +124,8 @@ const renderTabs = () => {
         class: 'tab',
         'aria-label': t.label,
         'aria-current': t.id === state.tab ? 'page' : null,
-        on: { click: () => go(t.id) },
+        // Days, tapped again while you're on it, comes back to today.
+        on: { click: () => go(t.id, t.id === 'days' && state.tab === 'days' ? todayIso() : null) },
       }, icon(TAB_ICON[t.id] || t.id), h('span', {}, t.label))),
   );
 };
@@ -306,6 +309,18 @@ const ensureMe = () => {
       );
     },
   });
+};
+
+/* ---------- the first open of the day ---------- */
+
+const greetOnce = () => {
+  const today = todayIso();
+  if (!state.trip || document.querySelector('dialog.sheet[open]') || safeStorage.get('hanami:greeted') === today) return;
+  const me = state.trip.people.find((p) => p.id === state.me);
+  if (!me) return;
+  safeStorage.set('hanami:greeted', today);
+  petalFall();
+  if (!state.readOnly) setStatus(greeting(state.trip, me.name, today, new Date().getHours()), 'quiet', false, 4500);
 };
 
 /* ---------- settings ---------- */
@@ -534,6 +549,7 @@ async function start(store) {
   showSettingsButton();
   render();
   ensureMe();
+  greetOnce();
 }
 
 function showSettingsButton() {
@@ -562,6 +578,7 @@ const boot = () => {
   applyTheme(readChoice(safeStorage.get('hanami:theme')));
   lightQuery?.addEventListener?.('change', () => applyTheme(readChoice(safeStorage.get('hanami:theme'))));
   $('emblem').append(emblem(78));
+  $('emblem').addEventListener('click', () => petalFall(24));
   $('branch').append(branch());
   renderHeader(); // · HANAMI · shows while the plan loads
   // Desktop: once most of the band has scrolled away, it shrinks to a slim bar so the nav stays in reach.
@@ -578,6 +595,7 @@ const boot = () => {
       days.resetDay();
       render();
     }
+    greetOnce();
     sync();
   });
   setInterval(() => {

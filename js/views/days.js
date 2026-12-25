@@ -1,11 +1,12 @@
-import { h, add, reducedMotion } from '../dom.js';
+import { h, add, clear, reducedMotion } from '../dom.js';
 import { icon } from '../icons.js';
 import { openSheet, field } from '../sheet.js';
 import { formatDay, formatFull, todayIso } from '../dates.js';
-import { stayFor, cityOf, SLOTS, MEALS, MEAL_SLOT } from '../model.js';
+import { stayFor, cityOf, cuisineOf, SLOTS, MEALS, MEAL_SLOT } from '../model.js';
+import { nowNext, nowMinutes, inText, lookForward } from '../moments.js';
 import { safeUrl, hostLabel, linkKind, newId, safeStorage } from '../safe.js';
 import { dayGroups, daySubtitle, isFood, MEAL_LABELS } from '../journal.js';
-import { stopCard, mealGap, mealSheet } from './meals.js';
+import { stopCard, mealGap, mealSheet, stopMap } from './meals.js';
 import { assignmentOf, packagesOn, hoursText } from '../packages.js';
 
 export const SLOT_INFO = {
@@ -19,6 +20,7 @@ let currentDate = null;
 let keyHandler = null;
 let layoutQuery = null;
 let layoutHandler = null;
+let clockTimer = null;
 
 export const resetDay = () => {
   currentDate = null;
@@ -134,7 +136,66 @@ const dayPackages = (ctx, day) => {
       h('span', { class: 'day-pkg-go', 'aria-hidden': 'true' }, '→')))));
 };
 
-const dayCard = (ctx, day, n) => {
+// Today's card, during the trip: what's on now, what's next and how long until it. Kept current by the minute.
+// Uses the phone's own clock, which is local time wherever you've landed, as the plan is.
+const nowStrip = (ctx, day) => {
+  const strip = h('section', { class: 'now-strip', 'aria-label': 'Now and next' });
+  const row = (label, stop, note) => {
+    const map = stop.plan && stopMap(ctx.trip, day, stop.plan, stop.idea);
+    return h('div', { class: 'now-row' },
+      h('button', {
+        type: 'button',
+        class: 'now-main',
+        on: {
+          click: () => strip.parentElement?.querySelector(`[data-stop="${CSS.escape(stop.key)}"]`)
+            ?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'center' }),
+        },
+      },
+      h('span', { class: 'now-label' }, h('b', {}, label), note && h('span', {}, note)),
+      h('span', { class: 'now-name' }, stop.name)),
+      map);
+  };
+  const draw = () => {
+    const mins = nowMinutes();
+    const { now, next, past, tomorrow } = nowNext(ctx.trip, day.date, mins);
+    clear(strip);
+    strip.hidden = !now && !next && !tomorrow;
+    add(strip,
+      now && row('Now', now, `since ${now.time}`),
+      next && row('Next', next, `${next.time}, ${inText(next.at - mins)}`),
+      tomorrow && h('p', { class: 'now-done' }, `${now ? 'Last stop today' : "That's everything for today"}. Tomorrow starts at ${tomorrow.time}: ${tomorrow.name}`));
+    const behind = new Set(past);
+    for (const el of strip.parentElement?.querySelectorAll('[data-stop]') || []) el.classList.toggle('is-past', behind.has(el.dataset.stop));
+  };
+  return { strip, draw };
+};
+
+const KIND_TILE = { food: 'bowl', see: 'torii', shop: 'bag', night: 'moon', stay: 'stays' };
+
+// Before the trip: one booked thing a day to look forward to. Tap to open its day.
+const lookCard = (ctx, today) => {
+  const pick = lookForward(ctx.trip, today);
+  if (!pick) return null;
+  const emoji = cuisineOf(pick.idea)?.emoji;
+  const tile = h('span', { class: 'look-photo', 'aria-hidden': 'true' }, emoji ? h('span', {}, emoji) : icon(KIND_TILE[pick.kind] || 'sparkle', 24));
+  if (pick.photo) {
+    ctx.photoSrc(pick.photo).then((src) => {
+      if (!src) return;
+      const img = h('img', { alt: '', decoding: 'async', on: { error: () => img.remove() } });
+      img.src = src;
+      tile.append(img);
+    }).catch(() => {});
+  }
+  return h('button', { type: 'button', class: 'look', on: { click: () => ctx.go('days', pick.date) } },
+    tile,
+    h('span', { class: 'look-body' },
+      h('span', { class: 'look-label' }, 'Looking forward to'),
+      h('span', { class: 'look-name' }, pick.name),
+      pick.text && h('span', { class: 'look-text' }, pick.text),
+      h('span', { class: 'look-when' }, formatDay(pick.date))));
+};
+
+const dayCard = (ctx, day, n, strip) => {
   const { trip } = ctx;
   const today = todayIso();
   const cityName = cityOf(trip, day.city)?.name || day.city || '';
@@ -144,10 +205,11 @@ const dayCard = (ctx, day, n) => {
     h('p', { class: 'day-eyebrow' }, [`Day ${n}`, cityName].filter(Boolean).join(' · ')),
     h('h2', { class: 'day-date' }, formatFull(day.date)),
     subtitle && h('p', { class: 'day-sub' }, subtitle),
+    strip,
     sleepLine(ctx, day, n === trip.days.length),
     dayPackages(ctx, day),
     day.travel.length > 0 && h('ol', { class: 'timeline' },
-      ...day.travel.map((t) => h('li', {},
+      ...day.travel.map((t, i) => h('li', { dataset: { stop: `travel-${i}` } },
         h('span', { class: 'timeline-time' }, t.time || ''),
         h('span', { class: 'timeline-mark', 'aria-hidden': 'true' }),
         h('span', { class: 'timeline-text' }, t.text)))),
@@ -175,7 +237,9 @@ export const render = ({ main: root, rail }, ctx, { arg } = {}) => {
   }
   const today = todayIso();
   const start = pickDate(trip, arg);
-  const cards = trip.days.map((d, i) => dayCard(ctx, d, i + 1));
+  const live = trip.days.find((d) => d.date === today);
+  const clock = live && nowStrip(ctx, live);
+  const cards = trip.days.map((d, i) => dayCard(ctx, d, i + 1, d === live && clock.strip));
   const track = h('div', { class: 'day-track' }, cards);
 
   // The rail is the route: days grouped under each stop, in order.
@@ -279,6 +343,11 @@ export const render = ({ main: root, rail }, ctx, { arg } = {}) => {
   };
   document.addEventListener('keydown', keyHandler);
 
-  add(root, track);
+  add(root, lookCard(ctx, today), track);
+  clearInterval(clockTimer);
+  if (clock) {
+    clock.draw();
+    clockTimer = setInterval(() => (clock.strip.isConnected ? clock.draw() : clearInterval(clockTimer)), 20000);
+  }
   scrollToCard(trip.days.findIndex((d) => d.date === start), false);
 };

@@ -90,6 +90,9 @@ const mapChip = (map, name) => map && h('a', {
   'aria-label': `${map.search ? 'Search Google Maps for' : 'Open in Google Maps:'} ${name}`,
 }, icon('pin', 16), 'Maps');
 
+// The Maps chip for a stop on its own, for the Now and next strip.
+export const stopMap = (trip, day, plan, idea) => mapChip(planMapUrl(trip, { ...plan, city: day.city }, idea), plan.text);
+
 // The tile on a plan that isn't food, by the kind of idea it comes from.
 const KIND_ICON = { shop: 'bag', see: 'torii', night: 'moon', stay: 'stays', other: 'sparkle' };
 
@@ -141,7 +144,7 @@ export const stopCard = (ctx, day, { plan, idea }, today) => {
       },
     }, ...head, h('span', { class: 'meal-chevron', 'aria-hidden': 'true' }, icon('down', 16)))
     : h('div', { class: 'meal-toggle static' }, ...head);
-  return h('div', { class: food ? 'meal-card' : 'meal-card plan-card' },
+  return h('div', { class: food ? 'meal-card' : 'meal-card plan-card', dataset: { stop: plan.id || '' } },
     h('span', { class: 'meal-tile', 'aria-hidden': 'true' }, icon(food ? 'bowl' : KIND_ICON[idea?.kind] || 'calendarPin', 18)),
     h('div', { class: 'meal-body' }, toggle, more),
     !ctx.readOnly && h('button', {

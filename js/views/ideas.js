@@ -12,6 +12,7 @@ import {
 } from '../packages.js';
 import { foodSheet } from './food.js';
 import { mapLink } from './meals.js';
+import { petalFall } from '../fx.js';
 
 const KIND_INFO = {
   food: { label: 'Food', icon: 'bowl' },
@@ -156,7 +157,11 @@ export const heartButton = (ctx, idea) => {
     on: {
       click: () => {
         bloomId = loved ? null : idea.id;
-        ctx.commit({ type: 'setHeart', id: idea.id, on: !loved });
+        const saved = ctx.commit({ type: 'setHeart', id: idea.id, on: !loved });
+        // The other one hearted it first: a match.
+        if (loved || !idea.hearts.some((id) => id !== ctx.me)) return;
+        petalFall();
+        saved.then((ok) => ok && ctx.notify('You both love this one'));
       },
     },
   }, icon('heart', 20));

@@ -5,7 +5,7 @@ import { formatShort, todayIso, addDays } from '../dates.js';
 import { personName, TODO_GROUPS } from '../model.js';
 import { newId } from '../safe.js';
 import { TODO_LABELS, todoSummary } from '../journal.js';
-import { petalBurst } from '../fx.js';
+import { petalBurst, petalFall } from '../fx.js';
 
 const dueBadge = (todo) => {
   if (!todo.due) return null;
@@ -46,6 +46,9 @@ const addSheet = (ctx) => {
   });
 };
 
+// Groups whose Done fold is open stay open when the list redraws after a save.
+const openDone = new Set();
+
 const todoRow = (ctx, todo) =>
   h('li', { class: `todo${todo.done ? ' done' : ''}` },
     h('button', {
@@ -60,6 +63,8 @@ const todoRow = (ctx, todo) =>
           if (!todo.done) {
             const r = e.currentTarget.getBoundingClientRect();
             petalBurst(r.left + r.width / 2, r.top + r.height / 2);
+            // The last one in its group: a proper shower.
+            if (!ctx.trip.todos.some((t) => t.group === todo.group && !t.done && t.id !== todo.id)) petalFall();
           }
           ctx.commit({ type: 'setTodoDone', id: todo.id, done: !todo.done });
         },
@@ -104,11 +109,22 @@ export const render = ({ main: root, rail }, ctx) => {
     ...TODO_GROUPS.map((g) => {
       const items = trip.todos.filter((t) => t.group === g).sort(order);
       if (!items.length) return null;
+      const open = items.filter((t) => !t.done);
+      const ticked = items.filter((t) => t.done);
       return h('section', { class: 'todo-group', id: `todo-${g}` },
         h('div', { class: 'section-head' },
           h('h3', { class: 'section-title small' }, TODO_LABELS[g]),
-          h('p', { class: 'section-sub' }, `${items.filter((t) => t.done).length} of ${items.length}`)),
-        h('ul', { class: 'todo-list' }, items.map((t) => todoRow(ctx, t))));
+          h('p', { class: 'section-sub' }, `${ticked.length} of ${items.length}`)),
+        open.length > 0
+          ? h('ul', { class: 'todo-list' }, open.map((t) => todoRow(ctx, t)))
+          : h('p', { class: 'todo-clear' }, 'All done here.'),
+        ticked.length > 0 && h('details', {
+          class: 'fold',
+          open: openDone.has(g),
+          on: { toggle: (e) => (e.currentTarget.open ? openDone.add(g) : openDone.delete(g)) },
+        },
+        h('summary', {}, `${ticked.length} done`, icon('chevron', 16)),
+        h('ul', { class: 'todo-list' }, ticked.map((t) => todoRow(ctx, t)))));
     }),
     !trip.todos.length && h('div', { class: 'empty' }, h('strong', {}, 'Nothing to do'), 'Add the next thing to book or decide.'),
   );
